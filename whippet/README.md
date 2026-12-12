@@ -1,6 +1,8 @@
 # SafeCore wallet guide
 
-Local-first Android and browser wallet for **BELLS, BTC, DINGO, DOGE, LTC, PEP, SHIC and WHT**.
+SafeCore is a self-custodial Android wallet for **BELLS, BTC, BCH, DASH, DGB, DINGO, DOGE, LTC,
+PEP, RVN, SHIC, TRMP and WHT**. BONC, CAT, FLOP, JKC and LKY are opt-in
+legacy assets that require a custom Electrum connection.
 Keys and signing stay on-device. This is unaudited development software; keep
 independent backups and use expendable amounts.
 
@@ -16,14 +18,14 @@ source. Check release notes for the features in a particular APK.
 - [Balances, activity and valuation](#balances-activity-and-valuation)
 - [Sending and QR scanning](#sending-and-qr-scanning)
 - [Local storage, backup and deletion](#local-storage-backup-and-deletion)
-- [Browser operation](#browser-operation)
+- [Local development preview](#local-development-preview)
 - [Android operation](#android-operation)
 - [Testing and troubleshooting](#testing-and-troubleshooting)
 
 ## Architecture and trust boundaries
 
-The Android app bundles the same wallet code as the browser preview; it does not
-load a hosted wallet page. Recovery secrets and signing remain local.
+The Android app ships its wallet interface inside the APK. A local development
+server can preview that interface with disposable data. Recovery secrets and signing remain local.
 
 Electrum services supply history, balances and unspent outputs. SafeCore checks
 chain identity and previous transactions, but is **not an SPV-proof client**.
@@ -35,9 +37,9 @@ wallet; switching or locking invalidates pending work. Public caches are separat
 from recovery secrets, and storage writes are coordinated across browser tabs.
 
 Navigation is Overview, Receive, Send, Activity and Settings. New wallets start
-with no coins shown; **Add coins** controls visibility without changing keys or
-disabling discovery. Settings contains appearance, privacy, authentication and
-connection controls.
+with an empty list. **Add coins** controls which assets the active wallet
+displays and checks. Settings contains appearance, privacy, authentication and
+connection controls. **Hide balances** masks amounts while checks continue.
 
 ## Wallet creation, recovery and protection
 
@@ -81,9 +83,9 @@ a disabled control is bypassed. Komodo uses the same numbered layout with separa
 legacy validation and exact-text handling.
 
 Unprotected backup recipes are checked before staging. Encrypted recipes are
-checked after decryption. After successful restore, all supported coin scans
-start on Overview; the first validated balances are displayed without the
-subsequent-change reporting delay.
+checked after decryption. After restoring a new wallet, select each asset you
+expect to find under **Add coins**. The first validated balances appear without
+the subsequent-change reporting delay.
 
 A checksum-valid phrase is not proof that it is the intended wallet. A different
 valid phrase or BIP39 passphrase creates different addresses. Compare a known
@@ -172,9 +174,9 @@ estimates leave balances visible but block spends/sweeps until a fresh estimate.
 Sweeps retain the 25% cushion and pre-broadcast fee recheck. No RBF/CPFP UI is
 implemented, and an estimate is not a confirmation guarantee.
 
-The default and backup WSS servers passed live genesis/height/fee checks.
-The automatic fallback shares an operator with the primary server; this is not
-independent-operator redundancy or an uptime guarantee. BTC uses CoinGecko for
+The primary and first backup WSS servers share an operator. The final
+fallback is bitcoinserver.nl. All three passed the live identity and fee checks.
+BTC uses CoinGecko for
 display values and the USD fee safety check.
 Offline JSON/WIF/TXT/CSV exports work without network access. Real BTC receive/send
 testing remains pending; no real transactions were broadcast by automated tests.
@@ -281,7 +283,7 @@ checksum cannot identify which of these coins a recipient expects. These checks
 prevent accidental chain mixups, not a malicious server lying about chain data;
 SafeCore is not a full node or SPV verifier.
 
-Three verified public WSS endpoints use the existing failover/cooldown logic.
+Four verified public WSS endpoints use the existing failover/cooldown logic.
 Custom connections remain pinned. Only public hashes and signed transactions
 leave the device, and a broadcast is never automatically retried.
 
@@ -403,7 +405,7 @@ send checks.
 The default fee for ordinary small sends is 0.01 PEP; the optional 1 PEP total-fee
 checkbox supports larger input sets within the documented limits.
 
-Pepecoin has a default server and an automatic fallback. Connections
+Pepecoin has a default server and two automatic fallbacks. Connections
 validate the pinned Pepecoin genesis; a fallback is not an uptime guarantee.
 PEP/USD and USD/USDT display estimates use Kraken. The offline recovery tool
 supports PEP JSON/WIF/TXT/CSV, and legacy Komodo recovery is opt-in for PEP/SHIC
@@ -569,12 +571,22 @@ The setting is saved locally and survives restarts and in-place APK updates.
 Uninstalling or clearing app data removes it. Seed recovery and current wallet
 backup files restore keys, not this local preference; select it again afterward.
 
-Each wallet load or unlock performs one full scan of receiving indices 0–199
-(200 addresses) per coin, even when saved balances are available. Failed initial
-scans retry while the wallet is unlocked and visible; only a successful scan
-completes that asset's initial discovery. Overview's **Rescan** also checks all
-200 addresses on demand. These scans use batches of ten, not 200 simultaneous
-requests.
+Opening, unlocking or resuming a wallet checks receiving indices 0–199
+(200 addresses) for each listed coin with a connection, even when a saved
+balance is available. Failed initial scans retry while the wallet is unlocked
+and visible. An empty list makes no wallet requests.
+
+Removing a coin stops its polling, subscriptions and confirmation checks.
+Keys, addresses, local history caches and send records remain on the device.
+Activity still shows unresolved local sends so you can avoid duplicate payments.
+Adding the coin back starts a full scan for that coin alone. Other listed
+assets keep their existing connections and continue on their normal schedule.
+
+Overview's **Rescan** checks all 200 addresses for each listed coin with a
+connection, one coin at a time in batches of ten addresses. The button shows
+the active ticker and position in the scan. The current coin shows a blue ring
+on Overview and its detail screen. Other coins retain their current status.
+With balances hidden, only the count appears on the button.
 
 Initial discovery quietly updates the UI after each 20 verified addresses while
 the rest of the scan continues. There are no progress banners or completion
@@ -611,9 +623,33 @@ claim to find every possible balance derived from a seed.
 
 ## Balances, activity and valuation
 
-Visible, unlocked Overview, Send and Activity refresh all supported coins about every
+Visible, unlocked Overview, Send and Activity refresh the listed coins about every
 4 seconds. Receive refreshes its selected coin. Locking or backgrounding stops
 normal scanning; reopening resumes it.
+
+On Overview, the marker on each coin describes its balance.
+
+- A blue ring means discovery is running or a changed balance is awaiting
+  verification. Cached balances start with this ring.
+- A green check stays visible while the balance is current. It appears full
+  size for three seconds after discovery, a manual rescan, a retry, a published
+  balance change or an updated quote, then shrinks to about half its diameter.
+  Unchanged routine polls stay quiet.
+- A small red exclamation mark and **Not synced** appear if the connection drops,
+  a scan fails or a live result expires. The last available balance stays
+  visible. A new live result is needed to restore the check.
+
+Tap a coin to see the same status below its name. The asset screen keeps a
+full-size green check and a compact red warning, each with a text label.
+Hiding balances hides these markers. Reduced motion keeps the ring still and
+uses the small Overview check immediately.
+A missing market price is reported separately.
+
+The line below the wallet value stays in place as the status changes.
+**Syncing…** means the wallet is still checking results. **Balances synced**
+requires a current completed scan for every listed asset.
+**Sync incomplete** means at least one asset is out of sync. The age of
+an older price stays visible alongside this warning.
 
 A scan checks history, balances and unspent outputs. Duplicate transaction IDs,
 duplicate outpoints, inconsistent totals and invalid responses are rejected.
@@ -650,11 +686,14 @@ formats, with no query, fragment, custom port or user info. IDs must be 64 hex
 characters. No explorer request is made during refresh; following a link shares
 that public transaction ID and the user's IP with the explorer.
 
-Wallet value is cumulative for the active saved wallet, independent of selected
-or hidden coins. The estimate converts supported coin/USD prices using the
+Wallet value includes only assets on the active wallet's list. Add a removed
+asset back to include its balance. The estimate converts supported coin/USD prices using the
 USDT/USD quote; USDT is not assumed to equal one dollar. It is an estimate, not a
 USDT account. Zero balances are excluded. Positive unpriced holdings make the
-estimate incomplete (`*`), not worth zero. Whippet currently has no price feed.
+estimate incomplete (`*`). WHT, BONC and FLOP have no price feed.
+The `* Price not available` footnote appears when a visible asset has no feed
+or the required coin or conversion quote is unavailable after a lookup.
+Last-known prices remain usable for display and do not trigger the footnote.
 
 Overview requests Kraken prices at most once per minute and the combined
 CoinGecko quote normally once per four minutes, before its five-minute freshness
@@ -676,8 +715,8 @@ explicit per-review risk acknowledgment described below.
 
 ## Sending and QR scanning
 
-Send opens with no asset selected. Its asset picker shows supported coins with a
-positive reported balance, even if hidden on Overview or without a market price.
+Send opens with no asset selected. Its asset picker shows listed coins with a
+positive reported balance, including coins without a market price.
 Zero, unknown and coming-soon assets are not selectable. Pending and cached
 balances are labeled; appearing in the picker does not establish spendability.
 Coins remain selectable while discovery is running; spending still waits for
@@ -1008,10 +1047,16 @@ a real native background transition still locks and cancels capture.
 
 ## Local storage, backup and deletion
 
-Browsers use localStorage. Android stores the two secret-bearing records below
-in one atomic encrypted file in its no-backup directory; only preferences and
-public caches remain in WebView localStorage. Another browser profile or origin
-is another storage location.
+Android stores both secret-bearing records in one encrypted file in its no-backup
+directory. WebView localStorage holds preferences and public caches. The local
+development preview uses separate browser storage and cannot open the Android
+wallet store.
+
+If Android pauses during startup, returning to SafeCore can reopen the wallet
+from the encrypted store. On **Wallet storage unavailable**, use **Try again**.
+This opens Overview from the last saved revision. Check the wallet list before
+repeating any interrupted change. If the problem persists, leave app data and
+the phone screen lock intact and check your separate backup.
 
 Android storage uses AES-256-GCM with a fresh 12-byte IV per write and authenticated
 format metadata. Its 256-bit key is generated inside Android Keystore and cannot
@@ -1070,7 +1115,7 @@ or assume copying app files to another device is a recovery backup.
 | `corevault.receive.<wallet-id>` | Used indices and first-address preferences |
 | `corevault.send-attempts.<wallet-id>` | Input reservations and submission records |
 | `corevault.hidden-coins.v1` | Legacy displayed-coin selection; fallback for existing wallets |
-| `corevault.hidden-coins.v2.<wallet-id>` | Per-wallet displayed-coin selection; new wallets start empty |
+| `corevault.hidden-coins.v2.<wallet-id>` | Per-wallet display and scan selection. New wallets start empty. |
 | `corevault.theme`, icon preferences | Appearance only |
 
 Historical key names are compatibility identifiers. Collection writes precede
@@ -1121,7 +1166,10 @@ browser profile, the phone, a server database or the blockchain.
 Uninstalling Android or clearing its app data removes app-private recovery material.
 Keep an independent recovery backup before any destructive operation.
 
-## Browser operation
+## Local development preview
+
+Use this preview for interface testing with disposable wallets. It does not run
+the Android storage or authentication code.
 
 The default brand artwork is the supplied silver SC / blue globe, used for the
 header, favicon, Android adaptive launcher icon and offline recovery tool. Earlier
@@ -1136,6 +1184,11 @@ No production service changes are needed to start the preview.
 ```sh
 python3 whippet/scripts/serve.py
 ```
+
+For a visual check, open [Overview with simulation enabled](http://localhost:8787/?simulate=1#wallet).
+With coins and balances visible, **Simulate refresh** cycles through visible
+rows. It only plays the indicator. Regular automatic refresh continues on its
+usual schedule. The control is absent from Android and normal preview URLs.
 
 Open localhost on port 8787. The server binds to loopback, validates Host and
 serves only allowlisted files under `www/`. Stop it with Ctrl+C. Use the same
@@ -1173,11 +1226,10 @@ control.
 
 ### Default connection resilience
 
-Verified default pools retain the original primary server. PEP, BTC, DOGE and
-LTC have automatic backup servers. WHT and SHIC currently have no verified second
-WSS server, so they only reconnect to their existing server. Unreachable candidate
-servers are excluded. Availability can change; the public read-only connection
-test is not an uptime guarantee.
+BCH, BTC, DASH, DGB, DINGO, DOGE, LTC, PEP and RVN have automatic backup
+servers. BELLS uses a single HTTPS service. SHIC, TRMP and WHT reconnect to
+their single configured WSS server. See the [published endpoint checks](../docs/VERIFICATION.md#public-wallet-connections)
+for sources, legacy asset status and the read-only test command.
 
 Transport/read failures rotate through available pool members, with bounded
 2–30 second per-server cooldowns instead of reconnection storms. Every connection
@@ -1306,7 +1358,7 @@ cd whippet/android
 ```
 
 The **Android security checks** GitHub workflow runs on pull requests, pushes to
-`main`, and manual dispatch. It builds only the disposable QA app (not a release)
+`main` and `ci/**`, and manual dispatch. It builds the disposable QA app
 and runs `python3 scripts/android_security.py` from the repository root. Locally,
 build the QA APKs above first, set `ANDROID_HOME`, and install
 `system-images;android-35;google_apis;x86_64` using the SDK manager.
@@ -1314,7 +1366,7 @@ build the QA APKs above first, set `ANDROID_HOME`, and install
 The runner creates its own temporary Android 35 emulator on port 5580. It refuses
 an occupied port or a mismatched emulator identity; it never selects a connected
 phone. It covers encrypted storage, tampering/key loss, interrupted writes,
-legacy migration, first-wallet defaults, authentication cancellation, background
+legacy migration, interrupted startup and resume, first-wallet defaults, authentication cancellation, background
 locking, protected export/import return, expiry, and screen-lock removal. Local
 recovery-copy checks cover encrypted-only/local-provider policy, remembered
 picker locations, a real document save, and restore after uninstall/reinstall
@@ -1368,7 +1420,7 @@ directory. Do not infer production readiness from a regtest or emulator pass.
 | --- | --- |
 | Balance is `*` | Wallet state, service reachability, chain identity and missing/corrupt cache; do not replace unknown with zero |
 | Last-known balance does not update | Connectivity and timestamps; retain the cache and recovery material |
-| Expected funds absent after restore | Exact phrase, BIP39 passphrase, derivation recipe; run Rescan; addresses beyond index 199 are outside this wallet's discovery cap |
+| Expected funds absent after restore | Select the expected assets in Add coins and run Rescan. Check the exact phrase, BIP39 passphrase and derivation recipe. Discovery stops at index 199. |
 | Send disabled or rejected | Confirmed mature funds, current snapshot, pending reporting change, reservations and size/amount limits |
 | Wrong-network/checksum error | Selected coin and full recipient address; never bypass validation |
 | Submission uncertain | Check the retained transaction ID before retrying; never clear reservations to force another send |

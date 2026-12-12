@@ -3,27 +3,40 @@ const assert=require('node:assert/strict'),{chromium}=require('./browser-helper.
 const selectCoins=require('./coin-selection-helper.cjs');
 (async()=>{const browser=await chromium.launch();try{
   const context=await browser.newContext();await require('./empty_network.cjs')(context);
+  await context.addInitScript(()=>{
+    window.__scanned=[];
+    Object.defineProperty(window,'WalletNetwork',{configurable:true,set(N){
+      Object.defineProperty(window,'WalletNetwork',{value:N});
+      const scan=N.scan;
+      N.scan=(coin,...args)=>{__scanned.push(coin);return scan(coin,...args);};
+    }});
+  });
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://localhost:8787/');await page.locator('#coin-empty').waitFor();
   assert.equal(await page.locator('[data-overview-coin]').count(),0);
   await page.locator('#security-cta').click();await page.locator('#ack').check();await page.locator('#submit-setup').click();
   await page.locator('#finish').click();await page.locator('#coin-empty').waitFor();
   const first=await page.evaluate(()=>WalletLibrary.id(WalletLibrary.create(localStorage).active()));
+  assert.deepEqual(await page.evaluate(()=>__scanned),[],'No server scans before choosing coins');
   await page.locator('#header-add-coins').click();
   assert.equal(await page.locator('[data-show-coin]:checked').count(),0,'Every coin, including DOGE, starts off');
   await page.getByRole('link',{name:'Done',exact:true}).click();
   await selectCoins(page,['pep','doge']);await page.reload();
   await page.locator('[data-overview-coin=doge]').waitFor();assert.equal(await page.locator('[data-overview-coin]').count(),2);
+  assert.deepEqual(await page.evaluate(()=>[...new Set(__scanned)].sort()),['doge','pep'],'Cold start uses the saved selection');
   await page.locator('.wallets-shortcut').click();await page.locator('#add-wallet').click();
+  await page.evaluate(()=>{__scanned=[];});
   await page.locator('#ack').check();await page.locator('#submit-setup').click();await page.locator('#finish').click();
   await page.locator('#coin-empty').waitFor();
   const second=await page.evaluate(()=>WalletLibrary.id(WalletLibrary.create(localStorage).active()));
   assert.notEqual(first,second);
+  assert.deepEqual(await page.evaluate(()=>__scanned),[],'The second wallet never scans the first wallet’s list');
   await page.locator('[data-nav=receive]').click();assert.equal(await page.locator('[data-coin]').count(),0);
   await page.locator('.wallets-shortcut').click();
   await page.locator(`.saved-wallet:has([data-open-wallet="${first}"]) > summary`).click();
   await page.locator(`[data-open-wallet="${first}"]`).click();await page.locator('[data-overview-coin=doge]').waitFor();
   assert.equal(await page.locator('[data-overview-coin]').count(),2,'Switching retains the first wallet selection');
+  assert.deepEqual(await page.evaluate(()=>[...new Set(__scanned)].sort()),['doge','pep']);
   // Cross-tab changes to this wallet update the picker, not a different wallet.
   await page.evaluate(first=>{
     const key='corevault.hidden-coins.v2.'+first;

@@ -87,7 +87,9 @@ const ORIGIN='https://appassets.androidplatform.net',URL=ORIGIN+'/assets/wallet/
   await page.locator('#wallet-rename summary').click();await page.locator('#current-wallet-name').fill('Must not persist');
   const before=structuredClone(state);failWrite=true;await page.locator('#rename-wallet button').click();
   await page.getByRole('heading',{name:'Wallet storage unavailable'}).waitFor();assert.deepEqual(state,before);assert.equal(await page.locator('#recovery-words').count(),0);
-  failWrite=false;await page.reload();await page.locator('.saved-wallet').first().waitFor();assert.equal(await page.getByText('Must not persist',{exact:true}).count(),0);
+  failWrite=false;await page.locator('#retry-wallet-storage').click();await page.locator('html[data-wallet-state=unlocked]').waitFor();
+  await page.goto(URL+'#wallets');await page.locator('.saved-wallet').first().waitFor();assert.equal(await page.getByText('Must not persist',{exact:true}).count(),0);
+  assert.equal(state.revision,before.revision,'Retry never repeats the failed write');
   console.log('Device storage UI: disposable JSON imports');
   for(const [name,vault] of [['throwaway-open.json',a],['throwaway-encrypted.json',b]]){
    await page.locator('#add-wallet').click();await page.locator('[data-setup="import"]').click();
@@ -102,7 +104,17 @@ const ORIGIN='https://appassets.androidplatform.net',URL=ORIGIN+'/assets/wallet/
   }
   assert.equal(JSON.parse(state.records[L.COLLECTION]).wallets.length,6);
   failRead=true;await page.reload();await page.getByRole('heading',{name:'Wallet storage unavailable'}).waitFor();assert.equal(await page.locator('#submit-setup, #confirm-remove').count(),0);
+  const originalRevision=state.revision;
+  await page.locator('#retry-wallet-storage').click();
+  await page.locator('#retry-wallet-storage').waitFor();
+  assert.equal(await page.locator('.holdings, #submit-setup, #confirm-remove').count(),0,'Persistent read failure stays closed');
   failRead=false;
+  await page.evaluate(()=>{dispatchEvent(new Event('safecore-pause'));dispatchEvent(new Event('safecore-resume'));});
+  await page.locator('html[data-wallet-state=locked]').waitFor();
+  await page.goto(URL+'#wallets');await page.locator('.saved-wallet').first().waitFor();
+  assert.equal(await page.locator('.saved-wallet').count(),6);
+  assert.equal(state.revision,originalRevision,'Resuming a failed bootstrap only reads the saved record');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('whippet.dev.encrypted.v1')===null&&localStorage.getItem('corevault.wallets.v1')===null),true);
   console.log('Device storage UI: first-wallet defaults and cancellation');
   for(const firstMode of ['create','import','no-screen-lock','opted-out']){
    state={revision:String(++serial),records:{[L.ACTIVE]:null,[L.COLLECTION]:null}};

@@ -8,6 +8,7 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),T
  const raw=ethers.utils.hexlify(T.serialize({version:1,inputs:[{txid:'ab'.repeat(32),pos:0,script:''}],outputs:[{value:T.COIN,script:T.script('btc',owner.address)}],locktime:0})).slice(2);
  await context.addInitScript(({vault,raw,txid})=>{
   localStorage.setItem('whippet.dev.encrypted.v1',JSON.stringify(vault));
+  localStorage.setItem('corevault.hidden-coins.v1','["wht"]');
   const cold=localStorage.getItem('price-outage-fixture')==='1';
   window.__prices={kraken:cold?'fail':'ok',cg:cold?'fail':'ok',usd:2};window.__priceCalls=[];window.__pep=1;
   window.fetch=async(url,options)=>{
@@ -36,22 +37,54 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),T
  const unit=coin=>page.locator(`[data-overview-coin=${coin}] .holding-name > small`).first();
  await page.waitForFunction(()=>document.querySelector('[data-overview-coin=btc] .holding-name > small')?.textContent==='4 USDT');
  for(const coin of priced)assert.equal(await unit(coin).innerText(),'4 USDT');
+ assert.equal(await page.locator('.holdings-note').count(),0,'All visible assets have prices');
+ const hideWhippet=hide=>page.evaluate(hide=>{
+  const key='corevault.hidden-coins.v1';
+  localStorage.setItem(key,hide?'["wht"]':'[]');
+  dispatchEvent(new StorageEvent('storage',{key}));
+ },hide);
+ await hideWhippet(false);
+ assert.equal(await page.locator('.holdings-note').innerText(),'* Price not available');
+ await hideWhippet(true);
+ assert.equal(await page.locator('.holdings-note').count(),0);
  await page.clock.runFor(239000);
  assert.equal(await page.evaluate(()=>__priceCalls.filter(r=>r.provider==='cg').length),1);
  await page.clock.runFor(5000);
  assert.equal(await page.evaluate(()=>__priceCalls.filter(r=>r.provider==='cg').length),2,'Refresh before the five-minute deadline');
  assert.equal(await page.locator('#wallet-price-status').count(),0);
 
+ // The fake clock can advance minutes before the browser services its Web
+ // Locks queue. Drain pending cache writes, then observe one current poll.
+ const currentPoll=async()=>{
+  await page.evaluate(()=>navigator.locks.request('corevault-wallet-storage',()=>{}));
+  await page.clock.runFor(4001);
+  await page.waitForFunction(()=>document.querySelector('#wallet-sync-status').innerText==='Balances synced');
+ };
+ await currentPoll();
+ const firstRow=async()=> (await page.locator('[data-overview-coin]').first().boundingBox()).y;
+ const initialY=await firstRow();
+ assert.equal(await page.locator('#wallet-sync-status').innerText(),'Balances synced');
  // Missing USDT must not wipe every valuation or be renewed by fresh PEP.
  await page.evaluate(()=>__prices.kraken='no-usdt');await page.clock.runFor(305000);
  for(const coin of priced)assert.match(await unit(coin).innerText(),/^4 USDT · Last known · 5 minutes ago$/);
  assert.equal(await page.locator('#wallet-price-status').innerText(),'Last known · 5 minutes ago');
+ assert.equal(await firstRow(),initialY,'Price age does not move the first asset');
+ await context.setOffline(true);
+ await page.waitForFunction(()=>document.querySelector('#wallet-sync-status').innerText.startsWith('Sync incomplete'));
+ assert.equal(await page.locator('#wallet-price-status').innerText(),'Last known · 5 minutes ago');
+ assert.equal(await firstRow(),initialY,'An outage and a stale price share the same fixed space');
+ await context.setOffline(false);
+ await page.waitForFunction(()=>navigator.onLine);
+ assert.equal(await page.locator('.holdings-note').count(),0,'Dated prices are still available');
  await page.evaluate(()=>__pep=2);for(let i=0;i<3;i++)await page.clock.runFor(4001);
  assert.equal(await page.locator('[data-overview-coin=pep] .holding-balance').innerText(),'2 PEP','Deposits keep updating during a price outage');
  await page.evaluate(()=>__prices.kraken='ok');await page.clock.runFor(65000);
  for(const coin of priced)assert.equal(await unit(coin).innerText(),'4 USDT');
  assert.equal(await page.locator('#wallet-price-status').count(),0);
 
+ await currentPoll();
+ assert.equal(await firstRow(),initialY,'Reconnecting does not move the first asset');
+ assert.equal(await page.locator('#wallet-sync-status').innerText(),'Balances synced');
  // A shared-provider failure retains display quotes, not permission to spend.
  await page.evaluate(()=>__prices.cg='fail');await page.clock.runFor(305000);
  assert.match(await unit('btc').innerText(),/^4 USDT · Last known · \d+ minutes ago$/);
@@ -117,6 +150,7 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),T
  await page.evaluate(()=>{localStorage.removeItem('corevault.display-prices.v1');history.replaceState(null,'','#wallet');});
  await page.reload();await page.locator('#rescan').waitFor();
  for(const coin of priced)assert.equal(await unit(coin).innerText(),'*');
+ assert.equal(await page.locator('.holdings-note').innerText(),'* Price not available');
  assert.equal(await page.locator('#wallet-price-status').count(),0);
  assert.deepEqual(errors,[]);
  console.log('PASS: early refresh, independent PEP/USDT, persistent minutes/days/months ages, live deposits, cache isolation from fee checks, bounded retries, recovery and cold-start honesty.');

@@ -9,6 +9,35 @@ with the release checksum and inspect its signing-certificate fingerprint with
 Android's `apksigner verify --print-certs`. Hashes detect changed bytes; they are
 not an independent security audit or proof that source is safe.
 
+## Test.24
+
+- **Add coins** now controls which assets SafeCore checks. Opening a wallet,
+  resuming the app, automatic refreshes and **Rescan** follow that wallet's
+  list. Removing an asset stops its checks and preserves its keys and saved
+  data. Adding it back checks that asset alone. After a new restore, select
+  the assets you expect to find.
+- The total, sync status and Send picker follow the same list. Activity still
+  shows unresolved local sends. Add a removed asset back to check its history
+  and confirmations.
+- A blue ring marks an active check. A green check shrinks after three seconds
+  and stays visible while the balance is current. A small red **Not synced**
+  warning marks failed or stale checks. Each asset screen also shows status.
+  Rescan shows which asset is being checked and its position in the list.
+- The status line stays under the wallet value. The price footnote appears only
+  when a listed asset lacks a usable quote. Saved quotes retain their age.
+- Android retries interrupted wallet storage startup when the app resumes.
+  A persistent error offers **Try again**. Keep app data intact if this occurs.
+- Adds five verified fallback servers for BTC, BCH, DINGO and PEP. Custom
+  connections stay pinned. See [server checks](VERIFICATION.md#public-wallet-connections).
+- Adds offline container dependency and ElectrumX tests to CI, caches Gradle
+  downloads and retries rate-limited Maven requests.
+
+Android versionCode 24 / versionName `0.1.0-test.24`. Debugging is disabled.
+This development prerelease uses the existing test signing identity. Back up
+before updating in place. Keep the app installed and preserve its data.
+Recovery paths, address derivation, backups, fees and signing are unchanged.
+Test.23 remains available. SafeCore has not been independently audited.
+
 ## Test.23
 
 - Places **Recovery keys** directly above **Information** at the bottom of Settings,

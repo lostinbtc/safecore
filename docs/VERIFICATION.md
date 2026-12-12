@@ -1,5 +1,78 @@
 # Verification
 
+## Current source
+
+Pull requests and pushes to `main` or `ci/**` run the wallet and Android
+workflows. The wallet workflow also runs **ElectrumX runtime and offline tests**
+as a separate job. Branch checks do not publish an APK.
+
+- Run `bash scripts/test-electrumx.sh` from the repository root with Docker.
+  It builds the pinned runtime, checks each installed version against
+  `services/electrumx/requirements-runtime.txt`, then runs
+  `services/electrumx-tests` against the installed package. The test container
+  has no network, uses temporary writable storage and mounts no node data.
+- Run `npm test` and `npm run test:browser` after installing the locked
+  dependencies and Playwright Chromium. The Overview fixtures cover missing
+  and dated prices, stable row positions, quiet polls, partial discovery,
+  reduced motion, check size, stalled checks, disconnects and recovery after a
+  fresh scan. The asset screen tests cover all 18 assets and verify that the
+  status fits between the name and balance as the connection changes.
+- Asset selection tests cover cold start, Android resume, wallet switching,
+  manual Rescan, automatic checks and an empty list. They remove a coin while
+  discovery is in progress, reject late results, verify socket closure and
+  confirm that adding a coin starts discovery only for that asset.
+- The [Android QA runner](../whippet/README.md#testing-and-troubleshooting)
+  exercises an interrupted startup in a disposable emulator. It checks that
+  the same native store revision and wallet count survive the next resume.
+  The browser bridge fixture also checks persistent failures and retry after
+  a failed write.
+
+### Android dependency downloads
+
+The Android workflow caches the Gradle distribution and downloaded modules
+under a key derived from the Gradle build files, wrapper configuration,
+runner platform and JDK version. Signing keys, application data and built
+APKs are excluded. The QA build limits Gradle to two workers. When Maven
+Central replies to a dependency request with HTTP 429, it retries after 30
+and 90 seconds. Any other build failure stops the job. Run
+`python3 -m unittest scripts.tests.test_android_build` to exercise those paths
+without contacting a repository. From `whippet/android`, run
+`bash ../../scripts/build-android-qa.sh` with Java 17 to reproduce the build.
+
+### Public wallet connections
+
+On 12 December 2026, the existing 23 services responded to individual
+read-only checks. Five additional secure WebSocket services passed the wallet
+identity checks, header, fee and empty script-hash queries. The following
+fallbacks were appended after the existing services. Each new service returned
+the same block header as an existing service at the height shown.
+
+| Chain | Added fallback | Header height | Publication |
+| --- | --- | ---: | --- |
+| BCH | `bch.soul-dev.com:50004` | 981400 | [Komodo BCH](https://github.com/KomodoPlatform/coins/blob/519e6a345c1e99542b705dd2489364ef3d4f767f/electrums/BCH) |
+| BCH | `electroncash.dk:50004` | 981400 | [Operator](https://electroncash.dk/) |
+| BTC | `bitcoinserver.nl:50004` | 979820 | [Operator](https://bitcoinserver.nl/) |
+| DINGO | `elecx1.dingocoin.com:3341` | 2874570 | [Komodo DINGO](https://github.com/KomodoPlatform/coins/blob/519e6a345c1e99542b705dd2489364ef3d4f767f/electrums/DINGO) |
+| PEP | `electrum.pepe.tips:50004` | 1331790 | [Komodo PEP](https://github.com/KomodoPlatform/coins/blob/519e6a345c1e99542b705dd2489364ef3d4f767f/electrums/PEP) |
+
+[Bonkcoin](https://github.com/KomodoPlatform/coins/blob/519e6a345c1e99542b705dd2489364ef3d4f767f/electrums/BONC)
+and both [Flopcoin](https://github.com/KomodoPlatform/coins/blob/519e6a345c1e99542b705dd2489364ef3d4f767f/electrums/FLOP)
+WSS handshakes failed. The published [Junkcoin](https://github.com/KomodoPlatform/coins/blob/519e6a345c1e99542b705dd2489364ef3d4f767f/electrums/JKC)
+WSS service timed out. [Electrum-CAT](https://github.com/CatcoinCore/electrum-cat/blob/703c3fffb84ed2232e675f1db74c4c04b92b6e9c/electrum_cat/chains/servers.json)
+lists raw TLS connections. No verified Luckycoin revival-chain WSS publication
+was found. All five remain available through Legacy assets with a tested custom
+connection.
+
+Run `node whippet/tests/public_endpoints.cjs --all-servers` from the repository
+root with Playwright Chromium installed. This optional live check isolates each
+configured transport so a fallback cannot mask a broken service. It uses an
+all-zero script hash and never broadcasts. Each operator sees the test machine's
+IP address. The checks establish point-in-time compatibility. Multiple services
+can share an operator, and matching headers do not prove chainwork, reliable
+balances or continued availability. Automated CI uses offline network fixtures.
+
+The sections below describe earlier releases.
+
 ## 0.1.0-test.15: opt-in legacy Komodo Pepecoin recovery
 
 Fourteen core suites and twenty isolated browser suites pass. The legacy

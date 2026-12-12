@@ -17,6 +17,8 @@ now=96000;g.observe(snap(2000));g.invalidate();now=200000;
 assert.equal(g.value.confirmed,100000000000n);
 assert.equal(g.observe(snap(2000)).published,false);
 const cached=R.create(snap(1000),()=>now);assert.equal(cached.observe(snap(1000)).published,true);
+assert.deepEqual(R.worth({pep:snap(1000)},.001,1),{value:1,incomplete:false});
+assert.deepEqual(R.worth({btc:snap(0)},null,null),{value:0,incomplete:false});
 assert.deepEqual(R.worth({pep:snap(1000),wht:snap(0)},.001,1),{value:1,incomplete:false});
 assert.deepEqual(R.worth({pep:snap(1000),wht:snap(1000)},.001,1),{value:1,incomplete:true});
 assert.deepEqual(R.worth({pep:snap(0),wht:snap(1000)},.001,1),{value:null,incomplete:true});

@@ -5,7 +5,11 @@ derivation, signing, recovery, reporting and Android logic. This page describes
 how the components fit together.
 
 ```text
-Android / browser wallet (keys, backups, signing remain local)
+SafeCore Android app (bundled UI, device storage, local signing)
+   | HTTPS: Bellscoin explorer API by default
+   | WSS: per-coin Electrum endpoints for the other networks
+   |
+Bundled self-hosting options
    | WSS: public script hashes, transaction lookups, signed broadcasts
    +---- PEP ElectrumX ---- private RPC ---- Pepecoin Core ---- PEP peers
    +---- WHT ElectrumX ---- private RPC ---- Whippet Core ----- WHT peers
@@ -25,16 +29,26 @@ but trusts its Electrum server for history, confirmations and UTXO reports. It i
 not an SPV wallet. A malicious or stale server can misreport state; self-hosting
 changes that trust relationship, not the wallet's validation model.
 
-Local storage and a password-encrypted seed are distinct boundaries. With password
-protection disabled, the recipe is plaintext on-device and in an exported backup.
+The localhost development preview keeps test records in separate browser
+storage. Test wallets without a password are plaintext there.
+Android encrypts wallet records with a device-bound Keystore key even without
+a wallet password. A password-free portable backup still contains plaintext.
+On Android the first wallet page starts in the foreground. A failed or interrupted
+open can retry through the native bridge on return or with **Try again**. Recovery
+starts at Overview and reads the stored revision. It never replays a pending edit,
+restores a sensitive screen or falls back to plaintext WebView storage.
 The APK contains no saved wallet. Importing an existing seed is an explicit local
 action. A normal same-signature update preserves application data; uninstalling
 does not. Back up each wallet before uninstalling or changing signing identities.
 
 ## Adding coins
 
-The wallet currently implements PEP and WHT only. Backend forks contain other
-coin classes, but those are not automatically supported assets in SafeCore.
+The wallet supports 13 standard assets and five opt-in legacy assets. See
+[`NETWORKS`](../whippet/www/engine.js) for derivation paths and the
+[network configuration](../whippet/www/network.js) for default services.
+BONC, CAT, FLOP, JKC and LKY need a custom endpoint. The two bundled ElectrumX
+deployments cover PEP and WHT. Additional upstream server classes do not
+automatically enable wallet assets.
 Implement and test genesis identity, address/WIF versions, exact derivation paths,
 transaction serialization/signatures, maturity/fee rules, server behavior,
 restore compatibility and UI routing before enabling another coin. Keep network
@@ -42,20 +56,31 @@ configuration, CSP and Android external-navigation allowlists consistent.
 
 ## Important limits
 
-- Wallet load/unlock and Overview's Rescan check all 200 receiving addresses per
-  supported coin. Routine monitoring then uses a 20-address minimum window with
-  lookahead growth in tens. Failed initial scans retry; cached balances never
-  count as completion. The discovery cap is index 199.
+- Load, unlock, resume and manual Rescan check all 200 receiving addresses
+  for each listed asset with a connection. Routine checks, subscriptions and
+  send confirmations use the same per-wallet selection. Removing a coin retires
+  its connection and invalidates late scan results. Adding it back starts only
+  that coin's discovery. Public price requests still use batched quotes.
+- Routine monitoring uses a 20-address minimum window with lookahead growth
+  in tens. Failed initial scans retry. Cached balances never count as completion.
+  The discovery cap is index 199.
 - Sweep private keys stay in memory; only public addresses and signed transactions
   reach the network. PEP/WHT share WIF version 158, so asset selection is explicit.
 - New validated restores report immediately; subsequent balance changes have a
   4-second stabilization window, with 4-second foreground polling. A cached value
   is not proof of current funds.
+- Overview derives the wallet summary and coin markers from the same scan
+  results. A check requires a completed live observation less than 45 seconds
+  old from the current connection, with no pending balance change. Losing
+  connectivity invalidates the check until a fresh observation. The markers
+  are display only and never authorize spending.
 - Ordinary PEP/WHT sends use a fixed 0.01 coin fee under conservative size/input
   limits. Sweeps instead include all verified source outputs with a size-based
   fee and 25% cushion. A full sweep that cannot fit below the standard 100 kB
   boundary is refused, never silently truncated. See the wallet guide for gates.
-- WHT has no price source: its unknown valuation is shown as `*`, not zero.
+- WHT, BONC and FLOP have no configured price feeds. Their prices appear as
+  `*`. The total and price footnote both use the active wallet's list.
+  A dated quote still provides a display value.
 - Whippet AuxPoW parsing has synthetic coverage; real post-activation fixtures
   must be validated before claiming future-consensus compatibility.
 - Recovery-word verification before creation, hardware-backed custody and a

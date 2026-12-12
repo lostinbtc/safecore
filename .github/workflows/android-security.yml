@@ -2,7 +2,7 @@ name: Android security checks
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'ci/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,6 +16,15 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Cache Gradle distribution and downloaded dependencies
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/**/*.lock
+            !~/.gradle/caches/modules-2/**/gc.properties
+          key: android-deps-${{ runner.os }}-${{ runner.arch }}-jdk17-${{ hashFiles('whippet/android/gradle/wrapper/gradle-wrapper.properties', 'whippet/android/**/*.gradle', 'whippet/android/gradle.properties') }}
       - name: Install Android test tools
         run: |
           "${ANDROID_HOME:?Android SDK root is required}/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'platform-tools' 'emulator' 'build-tools;35.0.0' 'platforms;android-35' 'system-images;android-35;google_apis;x86_64'
@@ -26,7 +35,7 @@ jobs:
         run: |
           export JAVA_HOME="${JAVA_HOME_17_X64:?Java 17 is required}"
           export PATH="$JAVA_HOME/bin:$PATH"
-          ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+          bash ../../scripts/build-android-qa.sh
       - name: Check runner safety guards
         run: python3 -m unittest scripts.tests.test_android_security -v
       - name: Run isolated native security scenarios

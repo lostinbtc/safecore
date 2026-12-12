@@ -38,7 +38,7 @@
       },
       activate(target) {
         const wallets = list(), item = wallets.find(w => w.id === target);
-        if (!item) throw new Error('Wallet is no longer in this browser.');
+        if (!item) throw new Error('Wallet is no longer saved on this device.');
         write(wallets);
         storage.setItem(ACTIVE, JSON.stringify(item.vault));
         return item.vault;

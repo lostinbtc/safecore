@@ -20,11 +20,12 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
   await p.goto('http://localhost:8787/#setup');
   await p.locator('[data-setup="import"]').click();await p.locator('[data-restore-word="0"]').fill(vault.recipe.mnemonic);await p.locator('#restore-done').click();
   const restoredAt=await p.evaluate(()=>Date.now());
-  await p.locator('#submit-setup').click();await p.waitForFunction(()=>__calls.pep&&__calls.wht);
+  await p.locator('#submit-setup').click();await p.locator('#coin-empty').waitFor();
+  assert.deepEqual(await p.evaluate(()=>__calls),{},'Newly restored wallets wait for the asset selection');
   await require('./coin-selection-helper.cjs')(p,['pep','wht']);
   await p.waitForFunction(()=>document.querySelector('[data-overview-coin=pep] .holding-balance')?.textContent==='1,000 PEP');
   assert.ok(await p.evaluate(t=>Date.now()-t<4000,restoredAt),'restore must not wait for the reporting delay');
-  assert.equal(await p.evaluate(()=>__calls.pep),1);assert.equal(await p.evaluate(()=>__calls.wht),1);
+  assert.deepEqual(await p.evaluate(()=>__calls),{pep:1,wht:1},'Only added coins start discovery');
   assert.equal(await p.locator('#wallet-worth').innerText(),'≈ 20.00 USDT*');
   assert.equal(await p.locator('.wallet-worth').evaluate(el=>getComputedStyle(el).textAlign),'center');
   const worthBox=await p.locator('.wallet-worth').boundingBox(),barBox=await p.locator('.topbar').boundingBox(),mainBox=await p.locator('#main').boundingBox();
@@ -69,7 +70,7 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
    }
    assert.ok(await p.locator('.holding-row').evaluateAll(rows=>rows.every(el=>getComputedStyle(el).paddingTop==='10px'&&el.getBoundingClientRect().height>=44)),'Compact rows preserve touch targets');
    assert.equal(await p.locator('#rescan').evaluate(el=>getComputedStyle(el).animationDuration),'3.4s');
-   assert.equal(await p.locator('.holdings').evaluate(el=>getComputedStyle(el).borderTopWidth),'1px','Keep wallet total divider');
+   assert.equal(await p.locator('.holdings').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px','No divider between wallet value and coins');
   }
   await p.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await p.locator('#rescan').evaluate(el=>getComputedStyle(el).animationName),'none');

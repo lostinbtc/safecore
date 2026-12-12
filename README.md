@@ -1,6 +1,6 @@
 # SafeCore
 
-A self-custodial Android wallet with a browser preview and offline recovery tool.
+A self-custodial Android wallet with an offline recovery tool and a localhost preview for development.
 Keys and transaction signing stay on your device.
 
 Supports **Bellscoin, Bitcoin, Bitcoin Cash, Dash, DigiByte, Dingocoin, Dogecoin, Litecoin, Pepecoin, Ravencoin, Shibacoin, TrumPOW and Whippet**.
@@ -18,30 +18,48 @@ behind this source.
 1. [Download an Android APK](https://github.com/lostinbtc/safecore/releases).
    [Verify it](docs/RELEASES.md) and back up before updating. Do not uninstall to
    bypass a signing error.
-2. Create or restore a wallet, then use **Add coins** to choose what appears.
+2. Create or restore a wallet, then use **Add coins** to select the assets
+   SafeCore should check. Each wallet saves its own list.
 3. Keep a separate recovery backup. A local recovery copy does not protect
    against losing or resetting your device.
 
 Tap a coin on Overview for its larger icon, centered balance and estimated value,
 with direct Receive and Send controls. Hide balances also masks this screen.
+Opening the wallet, automatic checks and **Rescan** use only the listed assets.
+Removing a coin stops its checks and keeps its keys and saved data. Adding it
+back starts a fresh scan for that coin alone.
 
 [Wallet guide](whippet/README.md) · [Offline recovery](recovery/README.md) ·
 [Security](SECURITY.md) · [Self-hosting](docs/SELF_HOSTING.md)
 
-### Browser preview
+### Local development preview
 
 ```sh
 python3 whippet/scripts/serve.py
 ```
 
 Open `http://localhost:8787`. Use a disposable wallet for testing.
-Password-free browser wallets are not encrypted; browser storage is not a backup.
+The preview stores test data separately from the Android app. Password-free
+test wallets are unencrypted. Use disposable test data only.
 
-Balance notifications and four-second fallback polling remain active while the wallet is open. Unchanged balances do not rebuild the overview; changed balances retain the existing fresh-observation safety check.
+Overview updates automatically. Each coin has a blue ring while its balance
+is being verified, a green check while the balance is current, or a red
+**Not synced** warning if verification fails. The green check shrinks after
+three seconds. Tap a coin to see its status below the asset name.
+The status below the wallet value reads **Balances synced** once all listed
+assets have current results. To preview a refresh without changing wallet data,
+open [the local simulator](http://localhost:8787/?simulate=1#wallet) with a
+synced coin in view and tap **Simulate refresh**.
 
 Prices refresh before expiry. After five minutes without a fresh quote, saved
 display prices show **Last known** with an age in minutes, hours, days or months.
-The age survives app restarts; these historical values never authorize fee checks.
+The age survives app restarts. Historical values never authorize fee checks.
+The **`* Price not available`** note appears only when a visible asset lacks
+a usable display price.
+
+On Android, returning to a cached storage error reopens the saved wallet store.
+If the screen still says **Wallet storage unavailable**, tap **Try again**.
+Keep app data intact. An interrupted read alone does not establish wallet loss.
 
 ## Sending and fees
 
@@ -122,7 +140,7 @@ change the component licenses listed in [third-party notices](THIRD_PARTY_NOTICE
 
 ## Components
 
-- `whippet/`: the SafeCore wallet, Android project, browser preview and tests.
+- `whippet/`: the Android app, bundled wallet UI, localhost preview and tests.
   The directory name is historical; the app is named SafeCore.
 - `recovery/`: the self-contained offline recovery tool for all eighteen supported coins.
 - `services/electrumx/`: the ElectrumX fork with Pepecoin and Whippet support.
