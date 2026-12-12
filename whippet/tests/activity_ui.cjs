@@ -25,9 +25,22 @@ const explorers={bch:'https://blockchair.com/bitcoin-cash/transaction/',dash:'ht
     {coin:'doge',txid:'f'.repeat(64),outpoints:['d'.repeat(64)+':5'],at:Date.now(),status:'unknown'}
    ]));
   };
-  await p.evaluate(installHistory);
-  await p.clock.runFor(4001);await p.waitForFunction(()=>[...document.querySelectorAll('.live-tx code')].some(el=>el.textContent==='a'.repeat(62)+'00'));
-  assert.equal(await p.locator('.live-tx').count(),133);
+  async function checkFirstPages(){
+   await p.evaluate(installHistory);
+   await p.clock.runFor(4001);
+   // Assets finish independently. A PEP row can appear before WHT has
+   // reconciled its pending sends, especially after reloading cached history.
+   await p.waitForFunction(()=>{
+    const assets=[...document.querySelectorAll('[data-activity-coin]')];
+    return assets.length===13&&assets.every(asset=>{
+     const prefix=asset.dataset.activityCoin==='pep'?'a':'b';
+     return asset.querySelector('.activity-list .live-tx code')?.textContent===prefix.repeat(62)+'00'
+       && !asset.querySelector('.activity-list > p.subtle');
+    });
+   });
+   assert.equal(await p.locator('.live-tx').count(),133);
+  }
+  await checkFirstPages();
   for(const txid of ['a'.repeat(62)+'27','b'.repeat(62)+'27','b'.repeat(62)+'26'])assert.equal(await p.getByText(txid,{exact:true}).count(),0,'Confirmed sends outside the first 10 must not appear as outstanding.');
   assert.equal(await p.getByText('Submission uncertain — do not resend until checked.',{exact:true}).count(),2);
   assert.equal(await p.getByText('Submitted — awaiting appearance in server history.',{exact:true}).count(),1);
@@ -102,9 +115,7 @@ const explorers={bch:'https://blockchair.com/bitcoin-cash/transaction/',dash:'ht
   for(const width of [320,390,430]){await p.setViewportSize({width,height:844});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}
   await p.setViewportSize({width:320,height:844});await pep.screenshot({path:'whippet/test-results/activity-pagination.png'});
   await p.screenshot({path:'whippet/test-results/activity-assets.png',fullPage:true});
-  await p.reload();await p.locator('.page-head').waitFor();await p.evaluate(installHistory);
-  await p.clock.runFor(4001);await p.waitForFunction(()=>[...document.querySelectorAll('.live-tx code')].some(el=>el.textContent==='a'.repeat(62)+'00'));
-  assert.equal(await p.locator('.live-tx').count(),133);
+  await p.reload();await p.locator('.page-head').waitFor();await checkFirstPages();
   for(const txid of ['a'.repeat(62)+'27','b'.repeat(62)+'27','b'.repeat(62)+'26'])assert.equal(await p.getByText(txid,{exact:true}).count(),0,'Reload must not revive confirmed sends as outstanding.');
   assert.equal(await p.evaluate(()=>JSON.parse(Object.entries(localStorage).find(([key])=>key.startsWith('corevault.send-attempts.'))[1]).length),6,'Public send records must remain intact.');
   await pep.locator('summary').click();await pageInput.fill('4');await goPage.click();
