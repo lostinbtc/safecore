@@ -150,7 +150,8 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
  assert.equal(await p.evaluate(()=>__full.length),12);
  assert.equal(await p.evaluate(()=>__full.includes('wht')),false);
  assert.equal(await p.evaluate(()=>__calls.wht),await p.evaluate(()=>__whtCalls));
- assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('corevault.balance.'+WalletLibrary.id(JSON.parse(localStorage.getItem('whippet.dev.encrypted.v1')))+'.wht')).confirmed),'5000000000','Hiding keeps the existing disk cache unchanged');
+ const cachedWht=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('corevault.balance.'+WalletLibrary.id(JSON.parse(localStorage.getItem('whippet.dev.encrypted.v1')))+'.wht')).confirmed);
+ assert.equal(await cachedWht(),'5000000000','Hiding keeps the existing disk cache unchanged');
  assert.equal(await p.locator('[data-overview-coin=wht]').count(),0);
  await p.evaluate(()=>{__full.length=0;});
  // Use natural content height: a short list must fit without a scrollbar;
@@ -166,8 +167,21 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
  await p.locator('[data-nav=wallet]').click();await p.locator('.holdings').waitFor();
  assert.deepEqual(await p.evaluate(()=>__full),['wht'],'Only the re-added asset restarts discovery');
  assert.deepEqual(await p.locator('[data-overview-coin]').evaluateAll(rows=>rows.map(row=>row.dataset.overviewCoin)),['btc','doge','ltc','pep','shic','wht'],'Measure exactly the six intended assets');
- await p.clock.runFor(4100);
- assert.equal(await p.locator('[data-overview-coin=wht] .holding-balance').innerText(),'51 WHT');
+ const wht=p.locator('[data-overview-coin=wht] .holding-balance');
+ assert.equal(await wht.innerText(),'50 WHT','The first changed observation still needs a fresh match');
+ // Fake time drives the polls. The real Web Lock and the subsequent UI refresh
+ // can finish later. Hold the lock to make that ordering deterministic in CI.
+ await p.evaluate(()=>new Promise(ready=>{
+  void navigator.locks.request('corevault-wallet-storage',()=>new Promise(release=>{window.__releaseStore=release;ready();}));
+ }));
+ try{
+  await p.clock.runFor(4100);
+  assert.ok(await p.evaluate(()=>__calls.wht>=__whtCalls+2),'Re-adding the asset must get a fresh matching read');
+  assert.equal(await cachedWht(),'5000000000','The write waits for the wallet lock');
+ }finally{await p.evaluate(()=>__releaseStore());}
+ await wht.filter({hasText:'51 WHT'}).waitFor({timeout:5000});
+ assert.equal(await wht.innerText(),'51 WHT');
+ assert.equal(await cachedWht(),'5100000000','The confirmed balance is also persisted');
  for(const height of [700,780,844]){
   await p.setViewportSize({width:390,height});
   const layout=await p.evaluate(()=>({viewport:innerHeight,page:document.documentElement.scrollHeight,parts:Object.fromEntries(['.topbar','#main','.holdings','.overview-actions','.app-footer','.app-shell'].map(s=>[s,document.querySelector(s).getBoundingClientRect().height])),rows:document.querySelectorAll('[data-overview-coin]').length}));
