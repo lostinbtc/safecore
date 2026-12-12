@@ -64,7 +64,8 @@ source revalidation and uncertain-broadcast guards remain mandatory.
 
 Password protection is optional. In this source version, Android encrypts all saved
 wallet records using AES-256-GCM and a non-exportable Android Keystore key, even
-without a wallet password starting in test.17. Browsers still store password-free recipes in plaintext, and
+without a wallet password starting in test.17. The localhost development preview
+stores password-free test recipes in plaintext, and
 unprotected exports remain plaintext on every platform. Public caches/preferences
 are not encrypted. The optional **Use device authentication** setting re-encrypts
 the store with an authentication-required Keystore key. Both enabling and disabling

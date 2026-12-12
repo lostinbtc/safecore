@@ -1,6 +1,8 @@
 # SafeCore wallet guide
 
-Local-first Android and browser wallet for **BELLS, BTC, DINGO, DOGE, LTC, PEP, SHIC and WHT**.
+SafeCore is a self-custodial Android wallet for **BELLS, BTC, BCH, DASH, DGB, DINGO, DOGE, LTC,
+PEP, RVN, SHIC, TRMP and WHT**. BONC, CAT, FLOP, JKC and LKY are opt-in
+legacy assets that require a custom Electrum connection.
 Keys and signing stay on-device. This is unaudited development software; keep
 independent backups and use expendable amounts.
 
@@ -16,14 +18,14 @@ source. Check release notes for the features in a particular APK.
 - [Balances, activity and valuation](#balances-activity-and-valuation)
 - [Sending and QR scanning](#sending-and-qr-scanning)
 - [Local storage, backup and deletion](#local-storage-backup-and-deletion)
-- [Browser operation](#browser-operation)
+- [Local development preview](#local-development-preview)
 - [Android operation](#android-operation)
 - [Testing and troubleshooting](#testing-and-troubleshooting)
 
 ## Architecture and trust boundaries
 
-The Android app bundles the same wallet code as the browser preview; it does not
-load a hosted wallet page. Recovery secrets and signing remain local.
+The Android app ships its wallet interface inside the APK. A local development
+server can preview that interface with disposable data. Recovery secrets and signing remain local.
 
 Electrum services supply history, balances and unspent outputs. SafeCore checks
 chain identity and previous transactions, but is **not an SPV-proof client**.
@@ -615,6 +617,18 @@ Visible, unlocked Overview, Send and Activity refresh all supported coins about 
 4 seconds. Receive refreshes its selected coin. Locking or backgrounding stops
 normal scanning; reopening resumes it.
 
+On Overview, a green check briefly marks a coin after initial discovery, a
+manual rescan, a successful retry or a published balance change. A changed
+or renewed stale coin quote can also trigger it. Unchanged routine polls and
+partial discovery batches stay quiet. Hiding balances suppresses the check.
+Reduced motion shows a stationary check without fading.
+
+The line below the wallet value stays in place as the status changes.
+**Syncing…** means the wallet is still checking results. **Balances synced**
+requires a current completed scan for every configured asset, including hidden
+ones. **Sync incomplete** means a connection or scan failed. An older price
+takes priority here so its age stays visible.
+
 A scan checks history, balances and unspent outputs. Duplicate transaction IDs,
 duplicate outpoints, inconsistent totals and invalid responses are rejected.
 Partial failed scans are not published as successful snapshots.
@@ -654,7 +668,10 @@ Wallet value is cumulative for the active saved wallet, independent of selected
 or hidden coins. The estimate converts supported coin/USD prices using the
 USDT/USD quote; USDT is not assumed to equal one dollar. It is an estimate, not a
 USDT account. Zero balances are excluded. Positive unpriced holdings make the
-estimate incomplete (`*`), not worth zero. Whippet currently has no price feed.
+estimate incomplete (`*`). WHT, BONC and FLOP have no price feed.
+The `* Price not available` footnote appears when a visible asset has no feed
+or the required coin or conversion quote is unavailable after a lookup.
+Last-known prices remain usable for display and do not trigger the footnote.
 
 Overview requests Kraken prices at most once per minute and the combined
 CoinGecko quote normally once per four minutes, before its five-minute freshness
@@ -1008,10 +1025,16 @@ a real native background transition still locks and cancels capture.
 
 ## Local storage, backup and deletion
 
-Browsers use localStorage. Android stores the two secret-bearing records below
-in one atomic encrypted file in its no-backup directory; only preferences and
-public caches remain in WebView localStorage. Another browser profile or origin
-is another storage location.
+Android stores both secret-bearing records in one encrypted file in its no-backup
+directory. WebView localStorage holds preferences and public caches. The local
+development preview uses separate browser storage and cannot open the Android
+wallet store.
+
+If Android pauses during startup, returning to SafeCore can reopen the wallet
+from the encrypted store. On **Wallet storage unavailable**, use **Try again**.
+This opens Overview from the last saved revision. Check the wallet list before
+repeating any interrupted change. If the problem persists, leave app data and
+the phone screen lock intact and check your separate backup.
 
 Android storage uses AES-256-GCM with a fresh 12-byte IV per write and authenticated
 format metadata. Its 256-bit key is generated inside Android Keystore and cannot
@@ -1121,7 +1144,10 @@ browser profile, the phone, a server database or the blockchain.
 Uninstalling Android or clearing its app data removes app-private recovery material.
 Keep an independent recovery backup before any destructive operation.
 
-## Browser operation
+## Local development preview
+
+Use this preview for interface testing with disposable wallets. It does not run
+the Android storage or authentication code.
 
 The default brand artwork is the supplied silver SC / blue globe, used for the
 header, favicon, Android adaptive launcher icon and offline recovery tool. Earlier
@@ -1136,6 +1162,11 @@ No production service changes are needed to start the preview.
 ```sh
 python3 whippet/scripts/serve.py
 ```
+
+For a visual check, open [Overview with simulation enabled](http://localhost:8787/?simulate=1#wallet).
+With coins and balances visible, **Simulate refresh** cycles through visible
+rows. It only plays the indicator. Regular automatic refresh continues on its
+usual schedule. The control is absent from Android and normal preview URLs.
 
 Open localhost on port 8787. The server binds to loopback, validates Host and
 serves only allowlisted files under `www/`. Stop it with Ctrl+C. Use the same
@@ -1306,7 +1337,7 @@ cd whippet/android
 ```
 
 The **Android security checks** GitHub workflow runs on pull requests, pushes to
-`main`, and manual dispatch. It builds only the disposable QA app (not a release)
+`main` and `ci/**`, and manual dispatch. It builds the disposable QA app
 and runs `python3 scripts/android_security.py` from the repository root. Locally,
 build the QA APKs above first, set `ANDROID_HOME`, and install
 `system-images;android-35;google_apis;x86_64` using the SDK manager.
@@ -1314,7 +1345,7 @@ build the QA APKs above first, set `ANDROID_HOME`, and install
 The runner creates its own temporary Android 35 emulator on port 5580. It refuses
 an occupied port or a mismatched emulator identity; it never selects a connected
 phone. It covers encrypted storage, tampering/key loss, interrupted writes,
-legacy migration, first-wallet defaults, authentication cancellation, background
+legacy migration, interrupted startup and resume, first-wallet defaults, authentication cancellation, background
 locking, protected export/import return, expiry, and screen-lock removal. Local
 recovery-copy checks cover encrypted-only/local-provider policy, remembered
 picker locations, a real document save, and restore after uninstall/reinstall

@@ -1,5 +1,27 @@
 # Verification
 
+## Current source
+
+Pull requests and pushes to `main` or `ci/**` run the wallet and Android
+workflows. The wallet workflow also runs **ElectrumX runtime and offline tests**
+as a separate job. Branch checks do not publish an APK.
+
+- Run `bash scripts/test-electrumx.sh` from the repository root with Docker.
+  It builds the pinned runtime, checks each installed version against
+  `services/electrumx/requirements-runtime.txt`, then runs
+  `services/electrumx-tests` against the installed package. The test container
+  has no network, uses temporary writable storage and mounts no node data.
+- Run `npm test` and `npm run test:browser` after installing the locked
+  dependencies and Playwright Chromium. The Overview fixtures cover missing
+  and dated prices, stable row positions, refresh indicators and quiet polls.
+- The [Android QA runner](../whippet/README.md#testing-and-troubleshooting)
+  exercises an interrupted startup in a disposable emulator. It checks that
+  the same native store revision and wallet count survive the next resume.
+  The browser bridge fixture also checks persistent failures and retry after
+  a failed write.
+
+The sections below describe earlier releases.
+
 ## 0.1.0-test.15: opt-in legacy Komodo Pepecoin recovery
 
 Fourteen core suites and twenty isolated browser suites pass. The legacy
