@@ -27,7 +27,8 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
     await page.waitForFunction(()=>document.querySelector('[data-overview-coin=pep] .holding-balance')?.textContent==='5 PEP');
     assert.doesNotMatch(await page.locator('[data-overview-coin=pep]').innerText(),/Last known|Updated/);
     assert.equal(await page.locator('#send-now').count(),0);
-    await page.waitForFunction(()=>document.querySelector('[data-overview-coin=pep] .holding-status').textContent.includes('Unable to refresh'));
+    await page.locator('[data-overview-coin=pep] [data-sync=unsynced]').waitFor();
+    assert.equal(await page.locator('[data-overview-coin=pep] .sync-warning').innerText(),'Not synced');
     assert.equal(await page.locator('[data-overview-coin=pep] .holding-balance').innerText(),'5 PEP');
     await page.locator('[data-nav="receive"]').click();
     await require('./open_receive_picker.cjs')(page);await page.locator('[data-coin="pep"]').click();

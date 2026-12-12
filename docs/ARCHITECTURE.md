@@ -65,6 +65,11 @@ configuration, CSP and Android external-navigation allowlists consistent.
 - New validated restores report immediately; subsequent balance changes have a
   4-second stabilization window, with 4-second foreground polling. A cached value
   is not proof of current funds.
+- Overview derives the wallet summary and coin markers from the same scan
+  results. A check requires a completed live observation less than 45 seconds
+  old from the current connection, with no pending balance change. Losing
+  connectivity invalidates the check until a fresh observation. The markers
+  are display only and never authorize spending.
 - Ordinary PEP/WHT sends use a fixed 0.01 coin fee under conservative size/input
   limits. Sweeps instead include all verified source outputs with a size-based
   fee and 25% cushion. A full sweep that cannot fit below the standard 100 kB

@@ -96,8 +96,17 @@ img { max-width: 100%; }
 .holdings { margin-top:10px; padding-top:1px; }
 .holdings h2 { margin:18px 0 8px; font-size:14px; display:flex; align-items:center; justify-content:space-between; }
 #simulate-refresh { font-size:11px; min-height:0; padding:0; }
-.holding-row { position:relative; width:100%; display:flex; align-items:center; gap:10px; border:0; border-radius:var(--button-radius); background:transparent; padding:10px 0; text-align:left; }
-.holding-refresh { position:absolute; left:16px; top:calc(50% + 1px); display:grid; place-items:center; width:15px; height:15px; border-radius:50%; background:var(--green); color:var(--bg); box-shadow:0 0 0 2px var(--bg); opacity:0; pointer-events:none; }
+.holding-row { --sync-warning:#ffbf69; position:relative; width:100%; display:flex; align-items:center; gap:10px; border:0; border-radius:var(--button-radius); background:transparent; padding:10px 0; text-align:left; }
+[data-theme="light"] .holding-row { --sync-warning:#9a4f00; }
+.holding-refresh { position:absolute; left:16px; top:calc(50% + 1px); display:grid; place-items:center; width:15px; height:15px; border-radius:50%; background:var(--bg); color:var(--bg); box-shadow:0 0 0 2px var(--bg); pointer-events:none; }
+.holding-refresh[data-sync="synced"] { background:var(--green); }
+.holding-refresh[data-sync="unsynced"] { background:var(--sync-warning); }
+.holding-row .sync-warning { margin-left:5px; color:var(--sync-warning); white-space:nowrap; }
+.holding-refresh[data-sync="syncing"]::before { content:""; width:10px; height:10px; border:2px solid var(--blue); border-right-color:var(--line); border-radius:50%; }
+@keyframes balance-spin { to { transform:rotate(1turn); } }
+@media (prefers-reduced-motion:no-preference) {
+  .holding-refresh[data-sync="syncing"]::before { animation:balance-spin .9s linear infinite; }
+}
 .holding-refresh svg { width:12px; height:12px; stroke-width:3; }
 .holding-row > img,.holding-row > .doge-mark { width:28px; height:28px; flex-shrink:0; }
 .holding-name,.holding-values { display:flex; flex-direction:column; gap:3px; min-width:0; }

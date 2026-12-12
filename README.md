@@ -38,12 +38,13 @@ Open `http://localhost:8787`. Use a disposable wallet for testing.
 The preview stores test data separately from the Android app. Password-free
 test wallets are unencrypted. Use disposable test data only.
 
-Overview updates automatically. A brief green check on a coin marks a completed
-scan or a changed balance or quote. Unchanged four-second polls stay quiet.
-The status below the wallet value reads **Balances synced** once all configured
-assets have current results. To preview the check without changing wallet data,
+Overview updates automatically. Each coin has a blue ring while its balance
+is being verified, a green check while the balance is current, or an amber
+**Not synced** warning if verification fails. Unchanged polls stay quiet.
+The status below the wallet value reads **Balances synced** once all enabled
+assets have current results. To preview a refresh without changing wallet data,
 open [the local simulator](http://localhost:8787/?simulate=1#wallet) with a
-visible coin and tap **Simulate refresh**.
+synced coin in view and tap **Simulate refresh**.
 
 Prices refresh before expiry. After five minutes without a fresh quote, saved
 display prices show **Last known** with an age in minutes, hours, days or months.

@@ -617,17 +617,25 @@ Visible, unlocked Overview, Send and Activity refresh all supported coins about 
 4 seconds. Receive refreshes its selected coin. Locking or backgrounding stops
 normal scanning; reopening resumes it.
 
-On Overview, a green check briefly marks a coin after initial discovery, a
-manual rescan, a successful retry or a published balance change. A changed
-or renewed stale coin quote can also trigger it. Unchanged routine polls and
-partial discovery batches stay quiet. Hiding balances suppresses the check.
-Reduced motion shows a stationary check without fading.
+On Overview, the marker on each coin describes its balance.
+
+- A blue ring means discovery is running or a changed balance is awaiting
+  verification. Cached balances start with this ring.
+- A green check stays visible while the balance is current. It pulses briefly
+  after discovery, a manual rescan, a retry, a confirmed balance change or a
+  changed or renewed quote. Unchanged routine polls stay quiet.
+- An amber exclamation mark and **Not synced** appear if the connection drops,
+  a scan fails or a live result expires. The last available balance stays
+  visible. A new live result is needed to restore the check.
+
+Hiding balances hides these markers. Reduced motion keeps the ring still
+and disables the pulse. A missing market price is reported separately.
 
 The line below the wallet value stays in place as the status changes.
 **Syncing…** means the wallet is still checking results. **Balances synced**
-requires a current completed scan for every configured asset, including hidden
-ones. **Sync incomplete** means a connection or scan failed. An older price
-takes priority here so its age stays visible.
+requires a current completed scan for every enabled asset, including hidden
+ones. **Sync incomplete** means at least one asset is out of sync. The age of
+an older price stays visible alongside this warning.
 
 A scan checks history, balances and unspent outputs. Duplicate transaction IDs,
 duplicate outpoints, inconsistent totals and invalid responses are rejected.

@@ -13,7 +13,8 @@ as a separate job. Branch checks do not publish an APK.
   has no network, uses temporary writable storage and mounts no node data.
 - Run `npm test` and `npm run test:browser` after installing the locked
   dependencies and Playwright Chromium. The Overview fixtures cover missing
-  and dated prices, stable row positions, refresh indicators and quiet polls.
+  and dated prices, stable row positions, quiet polls, partial discovery,
+  reduced motion, stalled checks, disconnects and recovery after a fresh scan.
 - The [Android QA runner](../whippet/README.md#testing-and-troubleshooting)
   exercises an interrupted startup in a disposable emulator. It checks that
   the same native store revision and wallet count survive the next resume.

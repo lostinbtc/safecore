@@ -21,6 +21,8 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
    N.onChange=fn=>{window.__notify=fn;};
    N.scan=async(coin,accounts)=>{
     __calls[coin]=(__calls[coin]||0)+1;
+    if(window.__fail===coin)throw Error('Offline fixture');
+    if(window.__stall)return new Promise(()=>{});
     const value=BigInt(__amounts[coin]||0)*100000000n;
     return {coin,tip:800000,at:Date.now(),confirmed:value,unconfirmed:0n,everUsed:value?[0]:[],feeRate:1000000n,
      rows:accounts.map((account,i)=>({account,confirmed:i?0n:value,unconfirmed:0n,history:[],utxos:[]}))};
@@ -32,6 +34,11 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
  await p.goto('http://localhost:8787/#wallet');
  await p.waitForFunction(()=>document.querySelector('[data-overview-coin=pep] .holding-balance')?.textContent==='100 PEP');
  await p.waitForFunction(()=>__writes===13);
+ const pep=p.locator('[data-overview-coin=pep]'),marker=pep.locator('.holding-refresh');
+ const summary=p.locator('#wallet-sync-status');
+ await p.locator('.holding-refresh[data-sync=synced]').first().waitFor();
+ assert.equal(await p.locator('.holding-refresh[data-sync=synced]').count(),13);
+ assert.match(await pep.getAttribute('aria-label'),/Synced/);
  assert.equal(await p.locator('#simulate-refresh').count(),0,'Preview controls are opt-in');
  assert.equal(await p.evaluate(()=>new Set(__checks).size),13,'Each completed discovery signals its own row');
  await p.evaluate(()=>{
@@ -50,12 +57,39 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
  await p.evaluate(()=>{__amounts.pep=101;__notify('pep');__baseline.calls=__calls.pep;});
  await p.clock.runFor(251);await p.waitForFunction(()=>__calls.pep>__baseline.calls);
  assert.equal(await p.locator('[data-overview-coin=pep] .holding-balance').innerText(),'100 PEP');
+ assert.equal(await marker.getAttribute('data-sync'),'syncing');
+ assert.equal(await marker.evaluate(el=>getComputedStyle(el,'::before').animationName),'balance-spin');
+ assert.equal(await summary.innerText(),'Syncing…');
+ assert.equal(await p.locator('.holding-refresh[data-sync=synced]').count(),12);
  assert.deepEqual(await p.evaluate(()=>__checks),[],'An unsettled change cannot signal completion');
  await p.clock.runFor(4001);
  await p.waitForFunction(()=>document.querySelector('[data-overview-coin=pep] .holding-balance').textContent==='101 PEP');
  assert.equal(await p.evaluate(()=>document.querySelector('[data-overview-coin=pep]')===__row),true,'Changed balance patches the same row');
  assert.equal(await p.evaluate(()=>__writes>__baseline.writes),true,'Deposit is persisted immediately on publication');
  assert.deepEqual(await p.evaluate(()=>__checks),['pep'],'Only the changed row signals');
+ assert.equal(await marker.getAttribute('data-sync'),'synced');
+ const next=p.locator('[data-overview-coin=rvn]');
+ const y=(await next.boundingBox()).y;
+ await p.evaluate(()=>{__fail='pep';__notify('pep');});
+ await p.clock.runFor(251);
+ assert.equal(await marker.getAttribute('data-sync'),'unsynced');
+ assert.equal(await pep.locator('.sync-warning').innerText(),'Not synced');
+ assert.match(await pep.getAttribute('aria-label'),/Not synced/);
+ assert.equal(await pep.locator('.holding-balance').innerText(),'101 PEP');
+ assert.equal(await summary.innerText(),'Sync incomplete');
+ assert.equal(await p.locator('.holding-refresh[data-sync=synced]').count(),12);
+ assert.equal((await next.boundingBox()).y,y,'A failed refresh does not shift adjacent assets');
+ await p.evaluate(()=>{__fail=null;__notify('pep');});await p.clock.runFor(251);
+ assert.equal(await marker.getAttribute('data-sync'),'synced');
+ assert.equal(await pep.locator('.sync-warning').count(),0);
+ assert.equal(await summary.innerText(),'Balances synced');
+ await context.setOffline(true);
+ await p.waitForFunction(()=>document.querySelectorAll('[data-sync=unsynced]').length===13);
+ await context.setOffline(false);
+ await p.waitForFunction(()=>navigator.onLine);
+ assert.equal(await summary.innerText(),'Sync incomplete','Reconnect alone cannot restore an old check');
+ await p.clock.runFor(4100);
+ assert.equal(await summary.innerText(),'Balances synced');
  // Hide WHT from the overview: used/hidden assets still receive fallback polls.
  await p.locator('#header-add-coins').click();await p.locator('[data-show-coin=wht]').uncheck();await p.locator('[data-nav=wallet]').click();
  await p.evaluate(()=>{__amounts.wht=51;window.__whtCalls=__calls.wht;});
@@ -99,10 +133,29 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
  await p.locator('#simulate-refresh').waitFor();
  await p.clock.runFor(4100);
  await p.waitForFunction(()=>document.querySelector('#wallet-sync-status').innerText==='Balances synced');
+ // Publication precedes the serialized cache write. Measure the simulator
+ // only after the last queued startup write has released the wallet lock.
+ await p.evaluate(()=>navigator.locks.request('corevault-wallet-storage',()=>{}));
  const before=await p.evaluate(()=>{__checks.length=0;return [JSON.stringify(__calls),__writes,document.querySelector('.holdings').innerText];});
  await p.locator('#simulate-refresh').click();
+ const demo=p.locator('[data-overview-coin=bel] .holding-refresh');
+ assert.equal(await demo.getAttribute('data-sync'),'syncing');
+ assert.equal(await summary.innerText(),'Syncing…');
+ await p.clock.runFor(1001);
+ assert.equal(await demo.getAttribute('data-sync'),'synced');
+ assert.equal(await summary.innerText(),'Balances synced');
  assert.deepEqual(await p.evaluate(()=>__checks),['bel']);
  assert.deepEqual(await p.evaluate(()=>[JSON.stringify(__calls),__writes,document.querySelector('.holdings').innerText]),before);
+ await p.emulateMedia({reducedMotion:'reduce'});
+ await p.locator('#simulate-refresh').click();
+ const reduced=p.locator('.holding-refresh[data-sync=syncing]');
+ assert.equal(await reduced.evaluate(el=>getComputedStyle(el,'::before').animationName),'none');
+ await p.clock.runFor(1001);
+ assert.deepEqual(await p.evaluate(()=>__checks),['bel'],'No pulse with reduced motion');
+ await p.evaluate(()=>{window.__stall=true;});
+ await p.clock.runFor(52000);
+ assert.equal(await summary.innerText(),'Sync incomplete','Stalled network reads retire expired checks');
+ assert.equal(await p.locator('[data-sync=unsynced]').count(),13);
  assert.deepEqual(errors,[]);
  console.log('PASS: stable overview nodes/focus, no unchanged DOM or cache writes, push and fallback deposits, hidden-asset monitoring.');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

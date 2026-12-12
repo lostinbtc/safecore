@@ -69,6 +69,12 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),T
  for(const coin of priced)assert.match(await unit(coin).innerText(),/^4 USDT · Last known · 5 minutes ago$/);
  assert.equal(await page.locator('#wallet-price-status').innerText(),'Last known · 5 minutes ago');
  assert.equal(await firstRow(),initialY,'Price age does not move the first asset');
+ await context.setOffline(true);
+ await page.waitForFunction(()=>document.querySelector('#wallet-sync-status').innerText.startsWith('Sync incomplete'));
+ assert.equal(await page.locator('#wallet-price-status').innerText(),'Last known · 5 minutes ago');
+ assert.equal(await firstRow(),initialY,'An outage and a stale price share the same fixed space');
+ await context.setOffline(false);
+ await page.waitForFunction(()=>navigator.onLine);
  assert.equal(await page.locator('.holdings-note').count(),0,'Dated prices are still available');
  await page.evaluate(()=>__pep=2);for(let i=0;i<3;i++)await page.clock.runFor(4001);
  assert.equal(await page.locator('[data-overview-coin=pep] .holding-balance').innerText(),'2 PEP','Deposits keep updating during a price outage');
