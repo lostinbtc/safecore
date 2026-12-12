@@ -39,7 +39,7 @@ The preview stores test data separately from the Android app. Password-free
 test wallets are unencrypted. Use disposable test data only.
 
 Overview updates automatically. Each coin has a blue ring while its balance
-is being verified, a green check while the balance is current, or an amber
+is being verified, a green check while the balance is current, or a red
 **Not synced** warning if verification fails. The green check shrinks after
 three seconds. Tap a coin to see its status below the asset name.
 The status below the wallet value reads **Balances synced** once all enabled

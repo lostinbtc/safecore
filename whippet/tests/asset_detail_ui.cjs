@@ -100,7 +100,9 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),T
  const stableY=(await p.locator('#asset-balance').boundingBox()).y;
  await p.evaluate(()=>{window.__failure='pep';__notify('pep');});await p.clock.runFor(251);
  assert.equal(await sync.innerText(),'Not synced');
- assert.equal(await sync.locator('[data-sync=unsynced]').count(),1);
+ const warning=sync.locator('[data-sync=unsynced]');
+ assert.ok(Math.abs((await warning.boundingBox()).width-8)<.25);
+ assert.equal(await warning.evaluate(el=>getComputedStyle(el).backgroundColor),await sync.evaluate(el=>getComputedStyle(el).color));
  assert.equal(await p.locator('#asset-balance').innerText(),'1.23456789');
  assert.equal((await p.locator('#asset-balance').boundingBox()).y,stableY);
  await p.evaluate(()=>{__failure=null;__notify('pep');});await p.clock.runFor(251);

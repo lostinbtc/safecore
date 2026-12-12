@@ -174,9 +174,9 @@ estimates leave balances visible but block spends/sweeps until a fresh estimate.
 Sweeps retain the 25% cushion and pre-broadcast fee recheck. No RBF/CPFP UI is
 implemented, and an estimate is not a confirmation guarantee.
 
-The default and backup WSS servers passed live genesis/height/fee checks.
-The automatic fallback shares an operator with the primary server; this is not
-independent-operator redundancy or an uptime guarantee. BTC uses CoinGecko for
+The primary and first backup WSS servers share an operator. The final
+fallback is bitcoinserver.nl. All three passed the live identity and fee checks.
+BTC uses CoinGecko for
 display values and the USD fee safety check.
 Offline JSON/WIF/TXT/CSV exports work without network access. Real BTC receive/send
 testing remains pending; no real transactions were broadcast by automated tests.
@@ -283,7 +283,7 @@ checksum cannot identify which of these coins a recipient expects. These checks
 prevent accidental chain mixups, not a malicious server lying about chain data;
 SafeCore is not a full node or SPV verifier.
 
-Three verified public WSS endpoints use the existing failover/cooldown logic.
+Four verified public WSS endpoints use the existing failover/cooldown logic.
 Custom connections remain pinned. Only public hashes and signed transactions
 leave the device, and a broadcast is never automatically retried.
 
@@ -405,7 +405,7 @@ send checks.
 The default fee for ordinary small sends is 0.01 PEP; the optional 1 PEP total-fee
 checkbox supports larger input sets within the documented limits.
 
-Pepecoin has a default server and an automatic fallback. Connections
+Pepecoin has a default server and two automatic fallbacks. Connections
 validate the pinned Pepecoin genesis; a fallback is not an uptime guarantee.
 PEP/USD and USD/USDT display estimates use Kraken. The offline recovery tool
 supports PEP JSON/WIF/TXT/CSV, and legacy Komodo recovery is opt-in for PEP/SHIC
@@ -575,8 +575,11 @@ Each wallet load or unlock performs one full scan of receiving indices 0–199
 (200 addresses) per coin, even when saved balances are available. Failed initial
 scans retry while the wallet is unlocked and visible; only a successful scan
 completes that asset's initial discovery. Overview's **Rescan** also checks all
-200 addresses on demand. These scans use batches of ten, not 200 simultaneous
-requests.
+200 addresses on demand. Manual rescans work through one asset at a time
+in batches of ten addresses. The Rescan button shows the active ticker and
+position in the list, including hidden coins. The current coin shows a blue ring
+on Overview and its detail screen. Other coins retain their current status.
+With balances hidden, only the count appears on the button.
 
 Initial discovery quietly updates the UI after each 20 verified addresses while
 the rest of the scan continues. There are no progress banners or completion
@@ -625,13 +628,14 @@ On Overview, the marker on each coin describes its balance.
   size for three seconds after discovery, a manual rescan, a retry, a published
   balance change or an updated quote, then shrinks to about half its diameter.
   Unchanged routine polls stay quiet.
-- An amber exclamation mark and **Not synced** appear if the connection drops,
+- A small red exclamation mark and **Not synced** appear if the connection drops,
   a scan fails or a live result expires. The last available balance stays
   visible. A new live result is needed to restore the check.
 
-Tap a coin to see the same status below its name. The asset screen keeps the
-full icon and a text label. Hiding balances hides these markers. Reduced
-motion keeps the ring still and uses the small Overview check immediately.
+Tap a coin to see the same status below its name. The asset screen keeps a
+full-size green check and a compact red warning, each with a text label.
+Hiding balances hides these markers. Reduced motion keeps the ring still and
+uses the small Overview check immediately.
 A missing market price is reported separately.
 
 The line below the wallet value stays in place as the status changes.
@@ -1215,11 +1219,10 @@ control.
 
 ### Default connection resilience
 
-Verified default pools retain the original primary server. PEP, BTC, DOGE and
-LTC have automatic backup servers. WHT and SHIC currently have no verified second
-WSS server, so they only reconnect to their existing server. Unreachable candidate
-servers are excluded. Availability can change; the public read-only connection
-test is not an uptime guarantee.
+BCH, BTC, DASH, DGB, DINGO, DOGE, LTC, PEP and RVN have automatic backup
+servers. BELLS uses a single HTTPS service. SHIC, TRMP and WHT reconnect to
+their single configured WSS server. See the [published endpoint checks](../docs/VERIFICATION.md#public-wallet-connections)
+for sources, legacy asset status and the read-only test command.
 
 Transport/read failures rotate through available pool members, with bounded
 2–30 second per-server cooldowns instead of reconnection storms. Every connection

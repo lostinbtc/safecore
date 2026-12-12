@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),{webcrypto}=require('node:crypto');
 const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),ethers=require('../www/assets/ethers.umd.min.js');
 (async()=>{const browser=await chromium.launch();try{
- const context=await browser.newContext({viewport:{width:390,height:844}});
+ const context=await browser.newContext({viewport:{width:390,height:844},colorScheme:'dark'});
  const vault=E.unprotected(webcrypto,E.recipe(ethers,'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'));
  await context.addInitScript(vault=>{
   localStorage.setItem('whippet.dev.encrypted.v1',JSON.stringify(vault));
@@ -19,7 +19,8 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
   Object.defineProperty(window,'WalletNetwork',{configurable:true,set(N){
    Object.defineProperty(window,'WalletNetwork',{value:N,configurable:true});
    N.onChange=fn=>{window.__notify=fn;};
-   N.scan=async(coin,accounts)=>{
+   N.scan=async(coin,accounts,previous,options)=>{
+    if(options.full&&window.__step)await new Promise(resolve=>{window.__release=resolve;});
     __calls[coin]=(__calls[coin]||0)+1;
     if(window.__fail===coin)throw Error('Offline fixture');
     if(window.__stall)return new Promise(()=>{});
@@ -68,12 +69,20 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
  assert.equal(await p.evaluate(()=>__writes>__baseline.writes),true,'Deposit is persisted immediately on publication');
  assert.deepEqual(await p.evaluate(()=>__checks),['pep'],'Only the changed row signals');
  assert.equal(await marker.getAttribute('data-sync'),'synced');
+ // Fail the connection while the initial full-size check is still visible.
+ await marker.evaluate(el=>{const [a]=el.getAnimations();a.pause();a.currentTime=100;});
+ assert.equal((await marker.boundingBox()).width,15);
  const next=p.locator('[data-overview-coin=rvn]');
  const y=(await next.boundingBox()).y;
  await p.evaluate(()=>{__fail='pep';__notify('pep');});
  await p.clock.runFor(251);
  assert.equal(await marker.getAttribute('data-sync'),'unsynced');
  assert.equal(await pep.locator('.sync-warning').innerText(),'Not synced');
+ assert.ok(Math.abs((await marker.boundingBox()).width-8)<.25,'A disconnect immediately shrinks the marker');
+ const red=await marker.evaluate(el=>getComputedStyle(el).backgroundColor);
+ assert.equal(red,'rgb(255, 99, 105)');
+ assert.equal(await summary.evaluate(el=>getComputedStyle(el).color),red);
+ assert.equal(await pep.locator('.sync-warning').evaluate(el=>getComputedStyle(el).color),red);
  assert.match(await pep.getAttribute('aria-label'),/Not synced/);
  assert.equal(await pep.locator('.holding-balance').innerText(),'101 PEP');
  assert.equal(await summary.innerText(),'Sync incomplete');
@@ -89,6 +98,35 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
  await p.waitForFunction(()=>navigator.onLine);
  assert.equal(await summary.innerText(),'Sync incomplete','Reconnect alone cannot restore an old check');
  await p.clock.runFor(4100);
+ assert.equal(await summary.innerText(),'Balances synced');
+ // Hold each full scan so the current coin is visible between replies.
+ await p.evaluate(()=>{window.__step=true;__checks.length=0;});
+ const rescan=p.locator('#rescan');
+ await rescan.click();
+ await p.locator('[data-overview-coin=bel] [data-sync=syncing]').waitFor();
+ assert.equal(await summary.innerText(),'Rescanning BELLS…');
+ assert.equal(await rescan.innerText(),'Rescanning BELLS · 1/13');
+ assert.equal(await rescan.isDisabled(),true);
+ assert.equal(await p.locator('[data-sync=synced]').count(),12);
+ await p.evaluate(()=>__release());
+ await p.locator('[data-overview-coin=btc] [data-sync=syncing]').waitFor();
+ assert.equal(await rescan.innerText(),'Rescanning BTC · 2/13');
+ assert.deepEqual(await p.evaluate(()=>__checks),['bel'],'Only a completed rescan highlights a check');
+ await p.locator('[data-overview-coin=btc]').click();
+ await p.locator('#asset-sync-status').waitFor();
+ assert.equal(await p.locator('#asset-sync-status').innerText(),'Syncing');
+ await p.evaluate(()=>__release());
+ await p.waitForFunction(()=>document.querySelector('#asset-sync-status').innerText==='Synced');
+ await p.locator('#asset-back').click();
+ await p.locator('[data-overview-coin=bch] [data-sync=syncing]').waitFor();
+ await p.evaluate(()=>{__fail='bch';__step=false;__release();});
+ await p.locator('#rescan:enabled').waitFor();
+ assert.equal(await rescan.innerText(),'Rescan');
+ assert.equal(await summary.innerText(),'Sync incomplete');
+ assert.equal(await p.locator('[data-overview-coin=bch] .sync-warning').innerText(),'Not synced');
+ assert.equal(await p.locator('[data-sync=synced]').count(),12);
+ assert.match(await p.locator('#toast').textContent(),/Rescan incomplete/);
+ await p.evaluate(()=>{__fail=null;__notify('bch');});await p.clock.runFor(251);
  assert.equal(await summary.innerText(),'Balances synced');
  // Hide WHT from the overview: used/hidden assets still receive fallback polls.
  await p.locator('#header-add-coins').click();await p.locator('[data-show-coin=wht]').uncheck();await p.locator('[data-nav=wallet]').click();
@@ -117,8 +155,8 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
  await p.setViewportSize({width:390,height:420});
  assert.equal(await p.evaluate(()=>document.documentElement.scrollHeight>innerHeight),true,'Small screens retain scrolling');
  await p.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
- const last=await p.locator('[data-overview-coin]').last().boundingBox(),rescan=await p.locator('#rescan').boundingBox();
- assert.ok(last.y+last.height<=rescan.y,'Last asset can scroll clear of fixed controls');
+ const last=await p.locator('[data-overview-coin]').last().boundingBox(),rescanBox=await p.locator('#rescan').boundingBox();
+ assert.ok(last.y+last.height<=rescanBox.y,'Last asset can scroll clear of fixed controls');
  await p.setViewportSize({width:390,height:844});
  await p.locator('#header-add-coins').click();
  await p.locator('[data-show-coin=bel]').waitFor();

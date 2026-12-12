@@ -202,7 +202,7 @@
     $('recovery-key-list')?.replaceChildren();
   }
   let receivePools = null, networkEpoch = 0, snapshots = {}, networkErrors = {}, scans = {}, lastRefresh = {}, sendDraft = null;
-  let rescanning=false,sweepState=null;
+  let rescanning=null,sweepState=null;
   let komodoGate=null;
   // In-memory comparison only. Never persist this mnemonic fingerprint.
   let destinationFingerprint=null,komodoEntry=null;
@@ -310,7 +310,7 @@
     assetSendSelection=null;
     sendCoin = null; receiveCoin = null;
     clearReports();
-    clearSweep();clearKomodo();clearSweepReceipt();rescanning=false;sendRefreshRun=null;
+    clearSweep();clearKomodo();clearSweepReceipt();rescanning=null;sendRefreshRun=null;
     destinationFingerprint=WalletKomodo.fingerprint(candidate.mnemonic);
     const pools = E.cachedReceivePool(ethers, candidate, localStorage, WalletLibrary.id(vault), 200);
     N.close(); networkEpoch++; snapshots = {}; networkErrors = {}; scans = {}; lastRefresh = {}; sendDraft = null; receivePools = pools;
@@ -369,7 +369,7 @@
     assetSendSelection=null;
     cancelConnectionTests();
     exportSelection=null;
-    clearSweep();clearKomodo();clearSweepReceipt();rescanning=false;sendRefreshRun=null;
+    clearSweep();clearKomodo();clearSweepReceipt();rescanning=null;sendRefreshRun=null;
     destinationFingerprint=null;
     sendCoin = null; receiveCoin = null;
     clearReports();
@@ -464,8 +464,8 @@
         }
         // Only signal a published observation. Partial batches, candidates and
         // unchanged fallback polls must not make the whole list blink.
-        if(discovering || full || retrying || !previous || previous.confirmed!==snapshot.confirmed ||
-          previous.unconfirmed!==snapshot.unconfirmed)showAssetRefresh(coin);
+        if(!full && (discovering || retrying || !previous || previous.confirmed!==snapshot.confirmed ||
+          previous.unconfirmed!==snapshot.unconfirmed))showAssetRefresh(coin);
         try {
           const key='corevault.balance.'+WalletLibrary.id(source)+'.'+coin;
           const fingerprint=balanceFingerprint(snapshot),written=balanceWrites.get(key);
@@ -1059,7 +1059,9 @@
   let simulatedRow=0, simulatedCoin=null, lastOffline=-1;
   function balanceSync(coin){
     const snapshot=snapshots[coin];
-    if(!liveCoin(coin) || connectionProblem || networkErrors[coin] || !navigator.onLine)return 'unsynced';
+    if(!liveCoin(coin) || connectionProblem || !navigator.onLine)return 'unsynced';
+    if(rescanning?.coin===coin)return 'syncing';
+    if(networkErrors[coin])return 'unsynced';
     // Cached totals wait for discovery. A previously live result loses its
     // check when its connection changes or its freshness window expires.
     if(!snapshot || snapshot.cached)return 'syncing';
@@ -1115,15 +1117,18 @@
       ? Object.fromEntries(assetOrder.filter(catalogEnabled).map(coin=>[coin,balanceSync(coin)])) : {};
     const results=Object.values(states);
     const incomplete=results.includes('unsynced');
+    const progress=rescanning?`${rescanning.index+1}/${rescanning.total}`:'';
+    const activeTicker=rescanning&&!hidden?COINS[rescanning.coin].ticker:'';
     const syncText=!results.length?'':incomplete?'Sync incomplete':
-      rescanning||results.includes('syncing')?'Syncing…':'Balances synced';
+      rescanning?`Rescanning ${activeTicker}…`:results.includes('syncing')?'Syncing…':'Balances synced';
     const statusText=oldest&&!hidden
       ? `${incomplete?'Sync incomplete · ':''}<span id="wallet-price-status">Last known · ${WalletReporting.formatPriceAge(oldest,now)}</span>`
       : syncText;
     const heading = `<div class="page-head home-heading"><section class="wallet-worth" aria-label="Estimated wallet value">
       <small>Wallet value</small><div id="wallet-worth">${hidden?hiddenBalance:(valuation.value!==null?'≈ ':'')+escape(worth)} <span>USDT${valuation.incomplete&&valuation.value!==null?'*':''}</span></div>
-      <small id="wallet-sync-status" role="status">${statusText}</small></section></div>`;
-    const rescanControl=mode==='unlocked'?`<div class="overview-actions"><button id="rescan" class="overview-rescan glow-control" ${rescanning?'disabled':''}>${rescanning?'Rescanning…':'Rescan'}</button></div>`:'';
+      <small id="wallet-sync-status" role="status"${incomplete?' data-incomplete':''}>${statusText}</small></section></div>`;
+    const rescanLabel=!rescanning?'Rescan':hidden?`Rescanning ${progress}`:`Rescanning ${activeTicker} · ${progress}`;
+    const rescanControl=mode==='unlocked'?`<div class="overview-actions"><button id="rescan" class="overview-rescan glow-control" ${rescanning?'disabled':''}>${rescanLabel}</button></div>`:'';
     const simulate=simulateRefresh&&results.length?'<button type="button" id="simulate-refresh" class="text-button">Simulate refresh</button>':'';
     let missingPrice=false;
     const holdings=`<section class="holdings" aria-label="Coin balances"><h2>Your coins${simulate}</h2>${visible.map(coin=>{
@@ -1163,9 +1168,28 @@
       },1000);
     };
     if($('rescan'))$('rescan').onclick=async()=>{
-      if(rescanning)return;rescanning=true;const epoch=networkEpoch;clearError();overview();
-      try{let complete=true;for(const coin of assetOrder.filter(liveCoin)){if(epoch!==networkEpoch)return;const before=fullScanCompletions[coin]||0;await refreshLive(coin,true);if((fullScanCompletions[coin]||0)===before)complete=false;}if(epoch===networkEpoch)toast(!complete||Object.keys(networkErrors).length?'Rescan incomplete. Check your connection and try again.':'Rescan complete: checked 200 addresses per asset.');}
-      finally{if(epoch===networkEpoch){rescanning=false;if(['','#wallet'].includes(location.hash))render();}}
+      if(rescanning)return;
+      const epoch=networkEpoch,targets=assetOrder.filter(liveCoin);
+      let complete=targets.length>0;
+      clearError();
+      try{
+        for(const [index,coin] of targets.entries()){
+          rescanning={coin,index,total:targets.length};
+          if(priceScreen())refreshBalanceViews(coin);
+          const before=fullScanCompletions[coin]||0;
+          await refreshLive(coin,true);
+          if(epoch!==networkEpoch)return;
+          rescanning=null;
+          if((fullScanCompletions[coin]||0)===before)complete=false;
+          else showAssetRefresh(coin);
+        }
+        toast(!complete||Object.keys(networkErrors).length?'Rescan incomplete. Check your connection and try again.':'Rescan complete: checked 200 addresses per asset.');
+      }finally{
+        if(epoch===networkEpoch){
+          rescanning=null;
+          if(priceScreen())refreshBalanceViews();
+        }
+      }
     };
     document.querySelectorAll('[data-overview-coin]').forEach(el=>el.onclick=()=>{
       if(!E.NETWORKS[el.dataset.overviewCoin]||!liveCoin(el.dataset.overviewCoin))return;
@@ -1400,7 +1424,7 @@
   }
   function reloadConnections(){
     cancelConnectionTests();generation++;pending=null;busy=false;sendDraft=null;sendCoin=null;
-    clearSweep();clearKomodo();clearSweepReceipt();clearReports();rescanning=false;sendRefreshRun=null;
+    clearSweep();clearKomodo();clearSweepReceipt();clearReports();rescanning=null;sendRefreshRun=null;
     N.close();networkEpoch++;snapshots={};networkErrors={};scans={};lastRefresh={};
     try{N.configure(activeConnections());connectionProblem=null;}
     catch(_){connectionProblem='Check your saved connections in Settings.';}
@@ -1511,7 +1535,7 @@
         await changeWallet(() => library.activate(el.dataset.openWallet), next => {
           const interrupted = token !== generation || document.hidden;
           generation++; pending = null; revealed = false; receiveBooks = null;
-          clearReports();
+          clearReports();rescanning=null;
           N.close();networkEpoch++;receivePools=null;snapshots={};networkErrors={};scans={};lastRefresh={};sendDraft=null;
           destinationFingerprint=null;
           envelope = next; mode = 'locked'; if (!interrupted) openUnprotected();
