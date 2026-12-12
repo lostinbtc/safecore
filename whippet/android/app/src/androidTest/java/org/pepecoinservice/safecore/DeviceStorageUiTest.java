@@ -65,5 +65,20 @@ public class DeviceStorageUiTest extends ActivityInstrumentationTestCase2<MainAc
         js("localStorage.removeItem('corevault.risk-ack.v1');location.hash='wallets'");
         getInstrumentation().runOnMainSync(()->web.reload());
         until("document.querySelectorAll('.saved-wallet').length===3");
+        // Reproduce a cached WebView starting while the bridge is backgrounded.
+        // The next foreground transition must open the existing store exactly once.
+        String revision=nativeStore.read().getString("revision");
+        getInstrumentation().runOnMainSync(()->{
+            getInstrumentation().callActivityOnPause(activity);
+            web.reload();
+        });
+        until("document.getElementById('retry-wallet-storage')");
+        assertEquals(revision,nativeStore.read().getString("revision"));
+        getInstrumentation().runOnMainSync(()->getInstrumentation().callActivityOnResume(activity));
+        until("location.hash==='#wallet' && document.documentElement.dataset.walletState==='unlocked' && !document.getElementById('retry-wallet-storage')");
+        js("location.hash='wallets'");
+        until("document.querySelectorAll('.saved-wallet').length===3");
+        assertEquals(revision,nativeStore.read().getString("revision"));
+        assertEquals("true",js("localStorage.getItem('whippet.dev.encrypted.v1')===null && localStorage.getItem('corevault.wallets.v1')===null"));
     }
 }

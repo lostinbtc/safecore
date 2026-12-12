@@ -69,7 +69,7 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
    }
    assert.ok(await p.locator('.holding-row').evaluateAll(rows=>rows.every(el=>getComputedStyle(el).paddingTop==='10px'&&el.getBoundingClientRect().height>=44)),'Compact rows preserve touch targets');
    assert.equal(await p.locator('#rescan').evaluate(el=>getComputedStyle(el).animationDuration),'3.4s');
-   assert.equal(await p.locator('.holdings').evaluate(el=>getComputedStyle(el).borderTopWidth),'1px','Keep wallet total divider');
+   assert.equal(await p.locator('.holdings').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px','No divider between wallet value and coins');
   }
   await p.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await p.locator('#rescan').evaluate(el=>getComputedStyle(el).animationName),'none');

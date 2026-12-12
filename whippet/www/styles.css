@@ -42,8 +42,9 @@ img { max-width: 100%; }
 #header-add-coins { display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; font-size: 10px; }
 .home-heading { margin-bottom: 12px; }
 .page-head.home-heading { justify-content:center; align-items:center; margin-bottom:10px; }
-.wallet-worth { width:100%; min-width:0; padding:0 0 2px; text-align:center; }
+.wallet-worth { position:relative; width:100%; min-width:0; padding:0 0 2px; text-align:center; }
 .wallet-worth > small { color:var(--muted); font-size:11px; }
+#wallet-sync-status { position:absolute; top:100%; left:0; width:100%; line-height:16px; }
 #wallet-worth { font-size:25px; font-weight:650; margin-top:4px; overflow-wrap:anywhere; }
 #wallet-worth span { color:var(--muted); font-size:12px; font-weight:400; }
 .masked-balance, #wallet-worth .masked-balance { color: inherit; font-size: inherit; letter-spacing: 2px; }
@@ -92,9 +93,12 @@ img { max-width: 100%; }
 .home-balance .balance { margin: 8px 0 10px; font-size: 36px; overflow-wrap: anywhere; }
 .home-balance .subtle { font-size: 11px; }
 .home-balance .demo-label { margin-bottom: 5px; }
-.holdings { margin-top:10px; border-top:1px solid var(--line); }
-.holdings h2 { margin:18px 0 8px; font-size:14px; }
-.holding-row { width:100%; display:flex; align-items:center; gap:10px; border:0; border-radius:var(--button-radius); background:transparent; padding:10px 0; text-align:left; }
+.holdings { margin-top:10px; padding-top:1px; }
+.holdings h2 { margin:18px 0 8px; font-size:14px; display:flex; align-items:center; justify-content:space-between; }
+#simulate-refresh { font-size:11px; min-height:0; padding:0; }
+.holding-row { position:relative; width:100%; display:flex; align-items:center; gap:10px; border:0; border-radius:var(--button-radius); background:transparent; padding:10px 0; text-align:left; }
+.holding-refresh { position:absolute; left:16px; top:calc(50% + 1px); display:grid; place-items:center; width:15px; height:15px; border-radius:50%; background:var(--green); color:var(--bg); box-shadow:0 0 0 2px var(--bg); opacity:0; pointer-events:none; }
+.holding-refresh svg { width:12px; height:12px; stroke-width:3; }
 .holding-row > img,.holding-row > .doge-mark { width:28px; height:28px; flex-shrink:0; }
 .holding-name,.holding-values { display:flex; flex-direction:column; gap:3px; min-width:0; }
 .holding-name { flex:1; }

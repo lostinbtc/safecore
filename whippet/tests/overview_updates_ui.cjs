@@ -6,6 +6,12 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
  const vault=E.unprotected(webcrypto,E.recipe(ethers,'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'));
  await context.addInitScript(vault=>{
   localStorage.setItem('whippet.dev.encrypted.v1',JSON.stringify(vault));
+  window.__checks=[];
+  const animate=Element.prototype.animate;
+  Element.prototype.animate=function(...args){
+    if(this.classList.contains('holding-refresh'))__checks.push(this.closest('[data-overview-coin]').dataset.overviewCoin);
+    return animate.apply(this,args);
+  };
   window.__calls={};window.__amounts={pep:100,wht:50};window.__writes=0;
   const write=Storage.prototype.setItem;
   Storage.prototype.setItem=function(k,v){if(k.startsWith('corevault.balance.'))__writes++;return write.call(this,k,v);};
@@ -26,7 +32,10 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
  await p.goto('http://localhost:8787/#wallet');
  await p.waitForFunction(()=>document.querySelector('[data-overview-coin=pep] .holding-balance')?.textContent==='100 PEP');
  await p.waitForFunction(()=>__writes===13);
+ assert.equal(await p.locator('#simulate-refresh').count(),0,'Preview controls are opt-in');
+ assert.equal(await p.evaluate(()=>new Set(__checks).size),13,'Each completed discovery signals its own row');
  await p.evaluate(()=>{
+  __checks.length=0;
   window.__row=document.querySelector('[data-overview-coin=pep]');window.__rescan=document.getElementById('rescan');
   __row.focus();window.__mutations=0;new MutationObserver(r=>__mutations+=r.length).observe(document.getElementById('main'),{subtree:true,childList:true,characterData:true,attributes:true});
   window.__baseline={writes:__writes,calls:__calls.pep};
@@ -34,16 +43,19 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
  await p.clock.runFor(4001);await p.waitForFunction(()=>__calls.pep>__baseline.calls);
  assert.equal(await p.evaluate(()=>__writes),await p.evaluate(()=>__baseline.writes),'Unchanged polls do not rewrite caches');
  assert.equal(await p.evaluate(()=>__mutations),0,'Unchanged overview causes no DOM mutations');
+ assert.deepEqual(await p.evaluate(()=>__checks),[],'Quiet polls do not pulse');
  assert.equal(await p.evaluate(()=>document.activeElement===__row&&document.getElementById('rescan')===__rescan),true);
  // A server push bypasses waiting for the next periodic cycle. Publication
  // retains the existing fresh matching-observation guard, not an extra UI delay.
  await p.evaluate(()=>{__amounts.pep=101;__notify('pep');__baseline.calls=__calls.pep;});
  await p.clock.runFor(251);await p.waitForFunction(()=>__calls.pep>__baseline.calls);
  assert.equal(await p.locator('[data-overview-coin=pep] .holding-balance').innerText(),'100 PEP');
+ assert.deepEqual(await p.evaluate(()=>__checks),[],'An unsettled change cannot signal completion');
  await p.clock.runFor(4001);
  await p.waitForFunction(()=>document.querySelector('[data-overview-coin=pep] .holding-balance').textContent==='101 PEP');
  assert.equal(await p.evaluate(()=>document.querySelector('[data-overview-coin=pep]')===__row),true,'Changed balance patches the same row');
  assert.equal(await p.evaluate(()=>__writes>__baseline.writes),true,'Deposit is persisted immediately on publication');
+ assert.deepEqual(await p.evaluate(()=>__checks),['pep'],'Only the changed row signals');
  // Hide WHT from the overview: used/hidden assets still receive fallback polls.
  await p.locator('#header-add-coins').click();await p.locator('[data-show-coin=wht]').uncheck();await p.locator('[data-nav=wallet]').click();
  await p.evaluate(()=>{__amounts.wht=51;window.__whtCalls=__calls.wht;});
@@ -82,6 +94,15 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
  await p.locator('[data-nav=wallet]').click();await p.locator('.holdings').waitFor();
  assert.equal(await p.locator('[data-overview-coin]').count(),13,'Long-list check contains all thirteen normal assets');
  assert.equal(await p.evaluate(()=>document.documentElement.scrollHeight>innerHeight),true,'Long asset lists retain scrolling');
+ await p.goto('http://localhost:8787/?simulate=1#wallet');
+ // A reload can start from cached totals that differ from this new fixture.
+ await p.locator('#simulate-refresh').waitFor();
+ await p.clock.runFor(4100);
+ await p.waitForFunction(()=>document.querySelector('#wallet-sync-status').innerText==='Balances synced');
+ const before=await p.evaluate(()=>{__checks.length=0;return [JSON.stringify(__calls),__writes,document.querySelector('.holdings').innerText];});
+ await p.locator('#simulate-refresh').click();
+ assert.deepEqual(await p.evaluate(()=>__checks),['bel']);
+ assert.deepEqual(await p.evaluate(()=>[JSON.stringify(__calls),__writes,document.querySelector('.holdings').innerText]),before);
  assert.deepEqual(errors,[]);
  console.log('PASS: stable overview nodes/focus, no unchanged DOM or cache writes, push and fallback deposits, hidden-asset monitoring.');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

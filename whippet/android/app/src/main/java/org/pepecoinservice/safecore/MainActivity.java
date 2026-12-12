@@ -297,13 +297,12 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         appSplash = new AppSplash(this);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         // The system's cold-start icon hands off to the same unmasked branding.
         if(android.os.Build.VERSION.SDK_INT>=31)getSplashScreen().setOnExitAnimationListener(view->view.remove());
         deviceAuthentication=new DeviceAuthentication(this);
-        try {deviceAuthEnabled=new DeviceWalletStore(this).authenticationRequired();}
-        catch(Exception e){showDeviceLock("Wallet storage needs attention. Do not clear app data.");return;}
-        if(deviceAuthEnabled){showDeviceLock("Confirm your fingerprint or phone screen lock to open your wallets.");return;}
-        buildWalletView();
+        // onResume checks the current store header and starts the first WebView
+        // only once its foreground-only message bridge can answer storage reads.
     }
     private void buildWalletView() {
         // Secure before the first frame; debugging never changes this preference.
@@ -420,13 +419,16 @@ public final class MainActivity extends Activity {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) { showUnsupported(); return; }
         WebViewCompat.addWebMessageListener(web, "SafeCoreNative", Collections.singleton(ORIGIN),
             (view, message, origin, mainFrame, reply) -> {
-                if (!mainFrame || !ORIGIN.equals(origin.toString()) || !foreground || view.getUrl() == null || !localPage(Uri.parse(view.getUrl()))) return;
+                if (view!=web || !mainFrame || !ORIGIN.equals(origin.toString()) || view.getUrl() == null || !localPage(Uri.parse(view.getUrl()))) return;
                 long id = 0;
                 try {
                     String raw = message.getData();
                     if (raw == null || raw.length() > DeviceWalletStore.MAX_BYTES * 2) return;
                     JSONObject payload = new JSONObject(raw);
                     id = payload.getLong("id");
+                    // An already loading page may post after onPause. Settle its
+                    // promise without accessing storage or returning any data.
+                    if(!foreground){respond(reply,id,false,"SafeCore is in the background.");return;}
                     String action = payload.getString("action"), value = payload.getString("value");
                     if (action.equals("readWalletStore") || action.equals("writeWalletStore")) {
                         walletRequest(action,value,view,reply,id);
