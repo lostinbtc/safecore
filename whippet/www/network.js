@@ -38,7 +38,7 @@
   const endpoint=coin=>{if(!Object.hasOwn(CONFIG,coin))throw Error('Unsupported live coin.');return endpoints[coin]||CONFIG[coin].url;};
   function configure(values){
     const next=validateEndpoints(values);
-    for(const [coin,c] of Object.entries(clients)){c.retired=true;c.close();delete clients[coin];}
+    for(const coin of Object.keys(clients))closeCoin(coin);
     endpoints=next;
   }
   class RPCError extends Error{}
@@ -185,7 +185,14 @@
     }
   }
   const clients={};const client=coin=>clients[coin]||(clients[coin]=new ManagedClient(coin));
-  const isCurrent=snapshot=>!sources.has(snapshot)||sources.get(snapshot)===client(snapshot.coin).active&&!client(snapshot.coin).active.retired;
+  function closeCoin(coin){
+    if(!Object.hasOwn(clients,coin))return;
+    const c=clients[coin];c.retired=true;c.close();delete clients[coin];
+  }
+  function isCurrent(snapshot){
+    const origin=sources.get(snapshot);
+    return !origin || (origin===clients[snapshot.coin]?.active && !origin.retired);
+  }
   async function testConnection(coin,value,{signal}={}){
     const url=validateEndpoint(value),c=new Client(coin,url);
     const abort=()=>{c.retired=true;c.close();};
@@ -407,5 +414,5 @@
     if(utxos.length!==snapshot.rows[0].utxos.length)throw Error('Wait for mining rewards to mature before sweeping.');
     return {snapshot,utxos};
   }
-  root.WalletNetwork={CONFIG,validateEndpoint,validateEndpoints,endpoint,configure,testConnection,RPCError,client,isCurrent,scan,encode,decode,spendable,checkInputs,sweepSource,confirmation,onChange:fn=>{listeners.add(fn);return ()=>listeners.delete(fn);},close:()=>{for(const c of Object.values(clients))c.close();}};
+  root.WalletNetwork={CONFIG,validateEndpoint,validateEndpoints,endpoint,configure,closeCoin,testConnection,RPCError,client,isCurrent,scan,encode,decode,spendable,checkInputs,sweepSource,confirmation,onChange:fn=>{listeners.add(fn);return ()=>listeners.delete(fn);},close:()=>{for(const c of Object.values(clients))c.close();}};
 })(typeof globalThis==='object'?globalThis:this);

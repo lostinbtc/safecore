@@ -95,6 +95,26 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
  assert.equal(await page.evaluate(i=>__runs[i].options.isActive(),newPep),false,'Backgrounding invalidates in-flight work');
  const otherId=await page.evaluate(v=>WalletLibrary.id(v),other);
  assert.equal(await page.evaluate(id=>localStorage.getItem('corevault.balance.'+id+'.pep'),otherId),null);
+ // Reload the active selection before dispatching any work on Android resume.
+ await page.evaluate(id=>{
+  localStorage.setItem('corevault.hidden-coins.v2.'+id,JSON.stringify(Object.keys(WalletEngine.NETWORKS).filter(c=>c!=='pep')));
+  window.__runs=[];
+  dispatchEvent(new Event('safecore-resume'));
+ },otherId);
+ await page.waitForFunction(()=>__runs.length>0);
+ assert.deepEqual(await page.evaluate(()=>__runs.map(r=>[r.coin,r.options.full])),[['pep',true]]);
+ await page.locator('#header-add-coins').click();
+ await page.locator('[data-show-coin=pep]').uncheck();
+ assert.equal(await page.evaluate(()=>__runs[0].options.isActive()),false);
+ await page.evaluate(()=>{__emit(0,20);__emit(0,200,true);});
+ await page.getByRole('link',{name:'Done',exact:true}).click();
+ await page.locator('#coin-empty').waitFor();
+ await page.clock.runFor(8500);
+ assert.equal(await page.evaluate(()=>__runs.length),1,'An empty list stops both discovery retries and polling');
+ assert.equal(await page.evaluate(id=>localStorage.getItem('corevault.balance.'+id+'.pep'),otherId),null,'Late batches cannot save a removed balance');
+ await page.locator('#header-add-coins').click();
+ await page.locator('[data-show-coin=doge]').check();
+ assert.deepEqual(await page.evaluate(()=>__runs.map(r=>[r.coin,r.options.full])),[['pep',true],['doge',true]]);
  assert.deepEqual(errors,[]);
  console.log('PASS: quiet batch balances, early verified Receive, Send/cache gate, independent assets, retry, no duplicate scans, stale-wallet/background guards, no duplicate Security recovery.');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

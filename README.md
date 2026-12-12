@@ -18,12 +18,16 @@ behind this source.
 1. [Download an Android APK](https://github.com/lostinbtc/safecore/releases).
    [Verify it](docs/RELEASES.md) and back up before updating. Do not uninstall to
    bypass a signing error.
-2. Create or restore a wallet, then use **Add coins** to choose what appears.
+2. Create or restore a wallet, then use **Add coins** to select the assets
+   SafeCore should check. Each wallet saves its own list.
 3. Keep a separate recovery backup. A local recovery copy does not protect
    against losing or resetting your device.
 
 Tap a coin on Overview for its larger icon, centered balance and estimated value,
 with direct Receive and Send controls. Hide balances also masks this screen.
+Opening the wallet, automatic checks and **Rescan** use only the listed assets.
+Removing a coin stops its checks and keeps its keys and saved data. Adding it
+back starts a fresh scan for that coin alone.
 
 [Wallet guide](whippet/README.md) · [Offline recovery](recovery/README.md) ·
 [Security](SECURITY.md) · [Self-hosting](docs/SELF_HOSTING.md)
@@ -42,7 +46,7 @@ Overview updates automatically. Each coin has a blue ring while its balance
 is being verified, a green check while the balance is current, or a red
 **Not synced** warning if verification fails. The green check shrinks after
 three seconds. Tap a coin to see its status below the asset name.
-The status below the wallet value reads **Balances synced** once all enabled
+The status below the wallet value reads **Balances synced** once all listed
 assets have current results. To preview a refresh without changing wallet data,
 open [the local simulator](http://localhost:8787/?simulate=1#wallet) with a
 synced coin in view and tap **Simulate refresh**.

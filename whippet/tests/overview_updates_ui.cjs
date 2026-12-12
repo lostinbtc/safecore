@@ -20,6 +20,7 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
    Object.defineProperty(window,'WalletNetwork',{value:N,configurable:true});
    N.onChange=fn=>{window.__notify=fn;};
    N.scan=async(coin,accounts,previous,options)=>{
+    if(options.full)(window.__full??=[]).push(coin);
     if(options.full&&window.__step)await new Promise(resolve=>{window.__release=resolve;});
     __calls[coin]=(__calls[coin]||0)+1;
     if(window.__fail===coin)throw Error('Offline fixture');
@@ -128,13 +129,30 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
  assert.match(await p.locator('#toast').textContent(),/Rescan incomplete/);
  await p.evaluate(()=>{__fail=null;__notify('bch');});await p.clock.runFor(251);
  assert.equal(await summary.innerText(),'Balances synced');
- // Hide WHT from the overview: used/hidden assets still receive fallback polls.
+ // Editing the list also prunes coins waiting behind the current manual check.
+ await p.evaluate(()=>{__step=true;__full.length=0;});
+ await rescan.click();
+ await p.locator('[data-overview-coin=bel] [data-sync=syncing]').waitFor();
  await p.locator('#header-add-coins').click();await p.locator('[data-show-coin=wht]').uncheck();await p.locator('[data-nav=wallet]').click();
- await p.evaluate(()=>{__amounts.wht=51;window.__whtCalls=__calls.wht;});
+ assert.equal(await rescan.innerText(),'Rescanning BELLS · 1/12');
+ await p.evaluate(()=>{__step=false;});
+ await p.locator('#header-add-coins').click();await p.locator('[data-show-coin=wht]').check();await p.locator('[data-nav=wallet]').click();
+ await p.evaluate(()=>__release());
+ await p.locator('#rescan:enabled').waitFor();
+ assert.deepEqual(await p.evaluate(()=>__full.slice(0,2)),['bel','wht']);
+ assert.equal(await p.evaluate(()=>__full.filter(c=>c==='wht').length),1,'Re-add starts discovery once, outside the existing queue');
+ // Removing a funded asset must stop automatic checks, pushes and manual rescans.
+ await p.locator('#header-add-coins').click();await p.locator('[data-show-coin=wht]').uncheck();await p.locator('[data-nav=wallet]').click();
+ await p.evaluate(()=>{__amounts.wht=51;window.__whtCalls=__calls.wht;__notify('wht');});
  for(let i=0;i<3;i++)await p.clock.runFor(4001);
- assert.ok(await p.evaluate(()=>__calls.wht>__whtCalls));
- assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('corevault.balance.'+WalletLibrary.id(JSON.parse(localStorage.getItem('whippet.dev.encrypted.v1')))+'.wht')).confirmed),'5100000000');
+ assert.equal(await p.evaluate(()=>__calls.wht),await p.evaluate(()=>__whtCalls));
+ await p.evaluate(()=>{__full.length=0;});await rescan.click();await p.locator('#rescan:enabled').waitFor();
+ assert.equal(await p.evaluate(()=>__full.length),12);
+ assert.equal(await p.evaluate(()=>__full.includes('wht')),false);
+ assert.equal(await p.evaluate(()=>__calls.wht),await p.evaluate(()=>__whtCalls));
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('corevault.balance.'+WalletLibrary.id(JSON.parse(localStorage.getItem('whippet.dev.encrypted.v1')))+'.wht')).confirmed),'5000000000','Hiding keeps the existing disk cache unchanged');
  assert.equal(await p.locator('[data-overview-coin=wht]').count(),0);
+ await p.evaluate(()=>{__full.length=0;});
  // Use natural content height: a short list must fit without a scrollbar;
  // a long list or short viewport must remain scrollable, never clipped.
  await p.locator('#header-add-coins').click();
@@ -146,7 +164,10 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
   await choice.setChecked(['pep','doge','ltc','shic','wht','btc'].includes(coin));
  }
  await p.locator('[data-nav=wallet]').click();await p.locator('.holdings').waitFor();
+ assert.deepEqual(await p.evaluate(()=>__full),['wht'],'Only the re-added asset restarts discovery');
  assert.deepEqual(await p.locator('[data-overview-coin]').evaluateAll(rows=>rows.map(row=>row.dataset.overviewCoin)),['btc','doge','ltc','pep','shic','wht'],'Measure exactly the six intended assets');
+ await p.clock.runFor(4100);
+ assert.equal(await p.locator('[data-overview-coin=wht] .holding-balance').innerText(),'51 WHT');
  for(const height of [700,780,844]){
   await p.setViewportSize({width:390,height});
   const layout=await p.evaluate(()=>({viewport:innerHeight,page:document.documentElement.scrollHeight,parts:Object.fromEntries(['.topbar','#main','.holdings','.overview-actions','.app-footer','.app-shell'].map(s=>[s,document.querySelector(s).getBoundingClientRect().height])),rows:document.querySelectorAll('[data-overview-coin]').length}));
@@ -206,5 +227,5 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
  assert.equal(await summary.innerText(),'Sync incomplete','Stalled network reads retire expired checks');
  assert.equal(await p.locator('[data-sync=unsynced]').count(),13);
  assert.deepEqual(errors,[]);
- console.log('PASS: stable overview nodes/focus, no unchanged DOM or cache writes, push and fallback deposits, hidden-asset monitoring.');
+ console.log('PASS: stable overview nodes/focus, no unchanged DOM or cache writes, push and fallback deposits, selection-scoped discovery and rescan.');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -17,6 +17,10 @@ as a separate job. Branch checks do not publish an APK.
   reduced motion, check size, stalled checks, disconnects and recovery after a
   fresh scan. The asset screen tests cover all 18 assets and verify that the
   status fits between the name and balance as the connection changes.
+- Asset selection tests cover cold start, Android resume, wallet switching,
+  manual Rescan, automatic checks and an empty list. They remove a coin while
+  discovery is in progress, reject late results, verify socket closure and
+  confirm that adding a coin starts discovery only for that asset.
 - The [Android QA runner](../whippet/README.md#testing-and-troubleshooting)
   exercises an interrupted startup in a disposable emulator. It checks that
   the same native store revision and wallet count survive the next resume.

@@ -36,8 +36,14 @@ const E=require('../www/engine.js'),ethers=require('../www/assets/ethers.umd.min
   await page.screenshot({path:'/tmp/safecore-send-choices.png'});
   assert.equal(await page.locator('#send-form').count(),0);
   assert.match(await page.locator('[data-send-coin="wht"]').textContent(),/50 WHT/);
-  await page.evaluate(()=>localStorage.setItem('corevault.hidden-coins.v1',JSON.stringify(['wht','doge'])));
-  assert.equal(await page.locator('[data-send-coin="wht"]').count(),1);
+  const selection=hidden=>page.evaluate(hidden=>{
+    const key='corevault.hidden-coins.v1';
+    localStorage.setItem(key,JSON.stringify(hidden));dispatchEvent(new StorageEvent('storage',{key}));
+  },hidden);
+  await selection(['wht','doge']);
+  assert.equal(await page.locator('[data-send-coin="wht"]').count(),0);
+  await selection([]);
+  await page.locator('[data-send-coin=wht]').waitFor();
   assert.equal(await page.locator('[data-send-coin="doge"]').count(),0);
   // Hold a press across a balance poll: the release must still choose this row.
   const target=await page.locator('[data-send-coin=pep]').boundingBox();

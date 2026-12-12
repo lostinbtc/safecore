@@ -56,10 +56,14 @@ configuration, CSP and Android external-navigation allowlists consistent.
 
 ## Important limits
 
-- Wallet load/unlock and Overview's Rescan check all 200 receiving addresses per
-  supported coin. Routine monitoring then uses a 20-address minimum window with
-  lookahead growth in tens. Failed initial scans retry; cached balances never
-  count as completion. The discovery cap is index 199.
+- Load, unlock, resume and manual Rescan check all 200 receiving addresses
+  for each listed asset with a connection. Routine checks, subscriptions and
+  send confirmations use the same per-wallet selection. Removing a coin retires
+  its connection and invalidates late scan results. Adding it back starts only
+  that coin's discovery. Public price requests still use batched quotes.
+- Routine monitoring uses a 20-address minimum window with lookahead growth
+  in tens. Failed initial scans retry. Cached balances never count as completion.
+  The discovery cap is index 199.
 - Sweep private keys stay in memory; only public addresses and signed transactions
   reach the network. PEP/WHT share WIF version 158, so asset selection is explicit.
 - New validated restores report immediately; subsequent balance changes have a
@@ -75,8 +79,8 @@ configuration, CSP and Android external-navigation allowlists consistent.
   fee and 25% cushion. A full sweep that cannot fit below the standard 100 kB
   boundary is refused, never silently truncated. See the wallet guide for gates.
 - WHT, BONC and FLOP have no configured price feeds. Their prices appear as
-  `*`. The wallet value includes hidden assets, while the price footnote
-  refers to visible assets only. A dated quote still provides a display value.
+  `*`. The total and price footnote both use the active wallet's list.
+  A dated quote still provides a display value.
 - Whippet AuxPoW parsing has synthetic coverage; real post-activation fixtures
   must be validated before claiming future-consensus compatibility.
 - Recovery-word verification before creation, hardware-backed custody and a

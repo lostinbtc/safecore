@@ -48,11 +48,11 @@
     return new Intl.NumberFormat('en-US',{maximumSignificantDigits:8,
       notation:value<1e-8?'scientific':'standard'}).format(value);
   }
-  // Include all known coin balances for this wallet, not the selected coin.
+  // Only the caller’s selection contributes to the wallet estimate.
   // Unknown positive holdings are not assigned a fabricated zero price.
   function worth(snapshots,pepUsd,usdtUsd,shicUsd=null,ltcUsd=null,dogeUsd=null,btcUsd=null,belUsd=null,dingoUsd=null,extraUsd={}){
     let total=0,priced=false,incomplete=false,positive=false;
-    for(const coin of new Set(['pep','wht',...Object.keys(snapshots)])){
+    for(const coin of Object.keys(snapshots)){
       const s=snapshots[coin];
       if(!s){incomplete=true;continue;}
       const amount=s.confirmed+s.unconfirmed;

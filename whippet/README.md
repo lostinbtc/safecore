@@ -37,9 +37,9 @@ wallet; switching or locking invalidates pending work. Public caches are separat
 from recovery secrets, and storage writes are coordinated across browser tabs.
 
 Navigation is Overview, Receive, Send, Activity and Settings. New wallets start
-with no coins shown; **Add coins** controls visibility without changing keys or
-disabling discovery. Settings contains appearance, privacy, authentication and
-connection controls.
+with an empty list. **Add coins** controls which assets the active wallet
+displays and checks. Settings contains appearance, privacy, authentication and
+connection controls. **Hide balances** masks amounts while checks continue.
 
 ## Wallet creation, recovery and protection
 
@@ -83,9 +83,9 @@ a disabled control is bypassed. Komodo uses the same numbered layout with separa
 legacy validation and exact-text handling.
 
 Unprotected backup recipes are checked before staging. Encrypted recipes are
-checked after decryption. After successful restore, all supported coin scans
-start on Overview; the first validated balances are displayed without the
-subsequent-change reporting delay.
+checked after decryption. After restoring a new wallet, select each asset you
+expect to find under **Add coins**. The first validated balances appear without
+the subsequent-change reporting delay.
 
 A checksum-valid phrase is not proof that it is the intended wallet. A different
 valid phrase or BIP39 passphrase creates different addresses. Compare a known
@@ -571,13 +571,20 @@ The setting is saved locally and survives restarts and in-place APK updates.
 Uninstalling or clearing app data removes it. Seed recovery and current wallet
 backup files restore keys, not this local preference; select it again afterward.
 
-Each wallet load or unlock performs one full scan of receiving indices 0–199
-(200 addresses) per coin, even when saved balances are available. Failed initial
-scans retry while the wallet is unlocked and visible; only a successful scan
-completes that asset's initial discovery. Overview's **Rescan** also checks all
-200 addresses on demand. Manual rescans work through one asset at a time
-in batches of ten addresses. The Rescan button shows the active ticker and
-position in the list, including hidden coins. The current coin shows a blue ring
+Opening, unlocking or resuming a wallet checks receiving indices 0–199
+(200 addresses) for each listed coin with a connection, even when a saved
+balance is available. Failed initial scans retry while the wallet is unlocked
+and visible. An empty list makes no wallet requests.
+
+Removing a coin stops its polling, subscriptions and confirmation checks.
+Keys, addresses, local history caches and send records remain on the device.
+Activity still shows unresolved local sends so you can avoid duplicate payments.
+Adding the coin back starts a full scan for that coin alone. Other listed
+assets keep their existing connections and continue on their normal schedule.
+
+Overview's **Rescan** checks all 200 addresses for each listed coin with a
+connection, one coin at a time in batches of ten addresses. The button shows
+the active ticker and position in the scan. The current coin shows a blue ring
 on Overview and its detail screen. Other coins retain their current status.
 With balances hidden, only the count appears on the button.
 
@@ -616,7 +623,7 @@ claim to find every possible balance derived from a seed.
 
 ## Balances, activity and valuation
 
-Visible, unlocked Overview, Send and Activity refresh all supported coins about every
+Visible, unlocked Overview, Send and Activity refresh the listed coins about every
 4 seconds. Receive refreshes its selected coin. Locking or backgrounding stops
 normal scanning; reopening resumes it.
 
@@ -640,8 +647,8 @@ A missing market price is reported separately.
 
 The line below the wallet value stays in place as the status changes.
 **Syncing…** means the wallet is still checking results. **Balances synced**
-requires a current completed scan for every enabled asset, including hidden
-ones. **Sync incomplete** means at least one asset is out of sync. The age of
+requires a current completed scan for every listed asset.
+**Sync incomplete** means at least one asset is out of sync. The age of
 an older price stays visible alongside this warning.
 
 A scan checks history, balances and unspent outputs. Duplicate transaction IDs,
@@ -679,8 +686,8 @@ formats, with no query, fragment, custom port or user info. IDs must be 64 hex
 characters. No explorer request is made during refresh; following a link shares
 that public transaction ID and the user's IP with the explorer.
 
-Wallet value is cumulative for the active saved wallet, independent of selected
-or hidden coins. The estimate converts supported coin/USD prices using the
+Wallet value includes only assets on the active wallet's list. Add a removed
+asset back to include its balance. The estimate converts supported coin/USD prices using the
 USDT/USD quote; USDT is not assumed to equal one dollar. It is an estimate, not a
 USDT account. Zero balances are excluded. Positive unpriced holdings make the
 estimate incomplete (`*`). WHT, BONC and FLOP have no price feed.
@@ -708,8 +715,8 @@ explicit per-review risk acknowledgment described below.
 
 ## Sending and QR scanning
 
-Send opens with no asset selected. Its asset picker shows supported coins with a
-positive reported balance, even if hidden on Overview or without a market price.
+Send opens with no asset selected. Its asset picker shows listed coins with a
+positive reported balance, including coins without a market price.
 Zero, unknown and coming-soon assets are not selectable. Pending and cached
 balances are labeled; appearing in the picker does not establish spendability.
 Coins remain selectable while discovery is running; spending still waits for
@@ -1108,7 +1115,7 @@ or assume copying app files to another device is a recovery backup.
 | `corevault.receive.<wallet-id>` | Used indices and first-address preferences |
 | `corevault.send-attempts.<wallet-id>` | Input reservations and submission records |
 | `corevault.hidden-coins.v1` | Legacy displayed-coin selection; fallback for existing wallets |
-| `corevault.hidden-coins.v2.<wallet-id>` | Per-wallet displayed-coin selection; new wallets start empty |
+| `corevault.hidden-coins.v2.<wallet-id>` | Per-wallet display and scan selection. New wallets start empty. |
 | `corevault.theme`, icon preferences | Appearance only |
 
 Historical key names are compatibility identifiers. Collection writes precede
@@ -1413,7 +1420,7 @@ directory. Do not infer production readiness from a regtest or emulator pass.
 | --- | --- |
 | Balance is `*` | Wallet state, service reachability, chain identity and missing/corrupt cache; do not replace unknown with zero |
 | Last-known balance does not update | Connectivity and timestamps; retain the cache and recovery material |
-| Expected funds absent after restore | Exact phrase, BIP39 passphrase, derivation recipe; run Rescan; addresses beyond index 199 are outside this wallet's discovery cap |
+| Expected funds absent after restore | Select the expected assets in Add coins and run Rescan. Check the exact phrase, BIP39 passphrase and derivation recipe. Discovery stops at index 199. |
 | Send disabled or rejected | Confirmed mature funds, current snapshot, pending reporting change, reservations and size/amount limits |
 | Wrong-network/checksum error | Selected coin and full recipient address; never bypass validation |
 | Submission uncertain | Check the retained transaction ID before retrying; never clear reservations to force another send |

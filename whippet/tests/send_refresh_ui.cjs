@@ -23,7 +23,9 @@ const vault=E.unprotected(webcrypto,recipe),sent='cd'.repeat(32),funding='ab'.re
      return {account,checked:true,confirmed:value,unconfirmed:0n,history:[0,2,55].includes(i)?[{tx_hash:funding,height:490},...(confirmed&&i!==55?[{tx_hash:sent,height:500}]:[])]:[],utxos:[]};});
     return {coin:asset,rows,tip:500,at:Date.now(),everUsed:[0,2,55],confirmed:rows.reduce((n,r)=>n+r.confirmed,0n),unconfirmed:0n,feeRate:1000000n};
    };
+   window.__confirmations=0;
    N.confirmation=async(asset,id,address)=>{
+    __confirmations++;
     if(asset!==coin||id!==sent||address!==WalletEngine.accounts(ethers,WalletEngine.validateRecipe(ethers,vault.recipe),2)[coin].address)throw Error('Wrong confirmation target');
     if(__offline)throw Error('Offline fixture');return {seen:true,confirmations:__confirmed?1:0};
    };
@@ -34,7 +36,16 @@ const vault=E.unprotected(webcrypto,recipe),sent='cd'.repeat(32),funding='ab'.re
  const balance=p.locator(`[data-overview-coin=${coin}] .holding-balance`);
  await p.waitForFunction(coin=>document.querySelector(`[data-overview-coin=${coin}] .holding-balance`)?.textContent===`15 ${coin.toUpperCase()}`,coin);
  await p.clock.runFor(4001);assert.equal(await p.evaluate(()=>__focused.length),0,'No focused scan before confirmation');
- if(scenario==='reload'){await p.reload();await p.waitForFunction(()=>__full===13);}
+ if(scenario==='reload'){
+  await p.locator('#header-add-coins').click();await p.locator('[data-show-coin=pep]').uncheck();
+  await p.reload();await p.waitForFunction(()=>__full===12);
+  await p.locator('[data-nav=activity]').click();await p.clock.runFor(8100);
+  assert.equal(await p.evaluate(()=>__confirmations),0,'A pending send cannot restart checks for a removed coin');
+  assert.match(await p.locator('[data-activity-coin=pep]').textContent(),/Submitted/,'Keep the unresolved local send visible');
+  await p.locator('[data-nav=wallet]').click();await p.locator('#header-add-coins').click();
+  await p.locator('[data-show-coin=pep]').check();await p.locator('[data-nav=wallet]').click();
+  await p.waitForFunction(()=>__full===13);
+ }
  // Leave an old 200-pool routine call in flight. The focused refresh must not queue behind it.
  await p.evaluate(()=>__hold=true);await p.clock.runFor(4001);await p.waitForFunction(()=>typeof __finishOld==='function');
  if(scenario==='offline'){

@@ -34,6 +34,18 @@ function fixture(mode='ok',coin='pep'){
  return {N,sockets,calls,mode:v=>mode=v,advance:ms=>now+=ms};
 }
 (async()=>{
+ {
+  const f=fixture();try{
+   const current=f.N.client('pep'),other=f.N.client('wht');
+   await current.call('blockchain.headers.subscribe');
+   f.N.closeCoin('pep');
+   assert.equal(f.sockets[0].readyState,3,'Removal closes the subscribed socket');
+   await assert.rejects(current.call('blockchain.headers.subscribe'),/changed/);
+   assert.equal(f.sockets.length,1,'A retired client cannot reconnect');
+   assert.equal(f.N.client('wht'),other,'Other assets retain their connections');
+   assert.notEqual(f.N.client('pep'),current,'Adding a coin back gets a fresh client');
+  }finally{f.N.close();}
+ }
  for(const coin of ['pep','btc','bch','dingo']){
   const f=fixture('last-only',coin),config=f.N.CONFIG[coin];
   try{
@@ -95,6 +107,10 @@ function fixture(mode='ok',coin='pep'){
    await assert.rejects(()=>f.N.spendable(s),/Connection changed/);
    const refreshed=await f.N.scan('pep',accounts,s);assert.ok(f.N.isCurrent(refreshed));assert.equal(refreshed.queried,2);
    f.N.close();assert.equal(f.N.isCurrent(refreshed),false);
+   const beforeRemoval=await f.N.scan('pep',accounts,null,{full:true});
+   f.N.closeCoin('pep');
+   assert.equal(f.N.isCurrent(beforeRemoval),false);
+   await assert.rejects(()=>f.N.spendable(beforeRemoval),/Connection changed/);
   }finally{f.N.close();}
  }
  {
