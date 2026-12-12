@@ -145,13 +145,24 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
  assert.equal(await demo.getAttribute('data-sync'),'synced');
  assert.equal(await summary.innerText(),'Balances synced');
  assert.deepEqual(await p.evaluate(()=>__checks),['bel']);
+ // Web Animations runs on a separate timeline from the synthetic poll clock.
+ const sizes=await demo.evaluate(el=>{
+   const [animation]=el.getAnimations();
+   animation.pause();animation.currentTime=2999;
+   const full=el.getBoundingClientRect().width;
+   animation.finish();
+   return [full,el.getBoundingClientRect().width];
+ });
+ assert.equal(sizes[0],15,'A newly verified asset keeps its full check for three seconds');
+ assert.ok(Math.abs(sizes[1]-8)<.25,'The steady check occupies about half the diameter');
  assert.deepEqual(await p.evaluate(()=>[JSON.stringify(__calls),__writes,document.querySelector('.holdings').innerText]),before);
  await p.emulateMedia({reducedMotion:'reduce'});
  await p.locator('#simulate-refresh').click();
  const reduced=p.locator('.holding-refresh[data-sync=syncing]');
  assert.equal(await reduced.evaluate(el=>getComputedStyle(el,'::before').animationName),'none');
  await p.clock.runFor(1001);
- assert.deepEqual(await p.evaluate(()=>__checks),['bel'],'No pulse with reduced motion');
+ assert.deepEqual(await p.evaluate(()=>__checks),['bel'],'No transition with reduced motion');
+ assert.ok(Math.abs((await p.locator('[data-overview-coin=btc] .holding-refresh').boundingBox()).width-8)<.25);
  await p.evaluate(()=>{window.__stall=true;});
  await p.clock.runFor(52000);
  assert.equal(await summary.innerText(),'Sync incomplete','Stalled network reads retire expired checks');

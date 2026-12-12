@@ -1067,15 +1067,28 @@
     if(snapshot.complete===false || reports[coin]?.pending || simulatedCoin===coin)return 'syncing';
     return 'synced';
   }
+  const syncLabels={synced:'Synced',syncing:'Syncing',unsynced:'Not synced'};
+  glowMotion.addEventListener('change',()=>{
+    if(!glowMotion.matches)return;
+    for(const marker of document.querySelectorAll('.holding-row .holding-refresh')){
+      for(const animation of marker.getAnimations?.()||[])animation.cancel();
+    }
+  });
+  function syncBadge(state){
+    if(!state)return '';
+    const symbol=state==='syncing'?'':icon(state==='unsynced'?'alert':'check');
+    return `<span class="holding-refresh" data-sync="${state}" aria-hidden="true">${symbol}</span>`;
+  }
   function showAssetRefresh(coin) {
     if(document.hidden || glowMotion.matches || !['','#wallet'].includes(location.hash) ||
       balancesHidden() || balanceSync(coin)!=='synced')return;
     const marker=document.querySelector(`[data-overview-coin="${coin}"] .holding-refresh`);
     if(!marker?.animate || !marker.getAnimations)return;
-    // Pulse the permanent marker without changing its layout or sync state.
+    // Hold the full check, then settle to the size defined by the row.
+    // Ordinary polls and navigation never restart this animation.
     for(const animation of marker.getAnimations())animation.cancel();
-    marker.animate([{transform:'scale(1)'},{transform:'scale(1.35)',offset:.3},
-      {transform:'scale(1)'}],{duration:900,easing:'ease-out'});
+    marker.animate([{transform:'scale(1)',offset:0}],
+      {delay:3000,duration:220,fill:'backwards',easing:'ease-out'});
   }
   function overview() {
     const visible = visibleCoins();
@@ -1123,13 +1136,12 @@
       const estimate=total!==null?WalletReporting.valueInUsdt(coin,total,pepUsd,usdtUsd,shicUsd,ltcUsd,dogeUsd,btcUsd,belUsd,dingoUsd,extraUsd):null;
       const value=estimate!==null?WalletReporting.formatWorth(estimate)+' USDT':'*';
       const state=states[coin],unsynced=state==='unsynced';
-      const label={synced:'Synced',syncing:'Syncing',unsynced:'Not synced'}[state];
+      const label=syncLabels[state];
       const action=liveCoin(coin)?'View '+n.name:n.name+' connection required';
-      const badge=state?`<span class="holding-refresh" data-sync="${state}" aria-hidden="true">${state==='syncing'?'':icon(unsynced?'alert':'check')}</span>`:'';
       const status=!liveCoin(coin)?'Set a custom connection in Settings.':connectionProblem?'Check connection settings.':
         s?.unconfirmed?(hidden?'Pending':`Pending ${T.formatDisplay(s.unconfirmed)} ${n.ticker}`):
         s||n.comingSoon?'':!envelope?'Create a wallet to get started.':mode==='locked'?'Open wallet to refresh.':'';
-      return `<button type="button" class="holding-row" data-overview-coin="${coin}" aria-label="${action}${label?', '+label:''}" ${!liveCoin(coin)?'disabled':''}>${coinMark(coin)}${badge}<span class="holding-name"><strong>${n.name}${unsynced?'<small class="sync-warning">Not synced</small>':''}</strong><small>${n.comingSoon?'Coming soon':price}</small><small class="holding-status">${status}</small></span><span class="holding-values"><strong class="holding-balance">${hidden?hiddenBalance:total!==null?T.formatDisplay(total):'*'} <small>${n.ticker}</small></strong><small>${hidden?hiddenBalance:n.comingSoon?'*':value}</small></span></button>`;
+      return `<button type="button" class="holding-row" data-overview-coin="${coin}" aria-label="${action}${label?', '+label:''}" ${!liveCoin(coin)?'disabled':''}>${coinMark(coin)}${syncBadge(state)}<span class="holding-name"><strong>${n.name}${unsynced?`<small class="sync-warning">${label}</small>`:''}</strong><small>${n.comingSoon?'Coming soon':price}</small><small class="holding-status">${status}</small></span><span class="holding-values"><strong class="holding-balance">${hidden?hiddenBalance:total!==null?T.formatDisplay(total):'*'} <small>${n.ticker}</small></strong><small>${hidden?hiddenBalance:n.comingSoon?'*':value}</small></span></button>`;
     }).join('')}${missingPrice?'<p class="subtle holdings-note">* Price not available</p>':''}</section>`;
     const full=assetOrder.filter(liveCoin).filter(c=>receiveBooks?.[c]?.view().exhausted);
     patchOverview(heading + full.map(c=>`<p class="notice">${E.NETWORKS[c].ticker} wallet addresses are full (200 used). Existing addresses still receive funds. Create another wallet for new addresses.</p>`).join('') + holdings + rescanControl + (mode === 'demo' ? button('security-cta','Create or restore a wallet','wide home-security','plus') : ''));
@@ -1144,7 +1156,9 @@
       simulatedCoin=coin;overview();
       setTimeout(()=>{
         simulatedCoin=null;
-        if(epoch!==networkEpoch || !['','#wallet'].includes(location.hash) || !$('wallet-sync-status'))return;
+        if(epoch!==networkEpoch)return;
+        if(selectedAsset()===coin){assetDetail();return;}
+        if(!['','#wallet'].includes(location.hash) || !$('wallet-sync-status'))return;
         overview();showAssetRefresh(coin);
       },1000);
     };
@@ -1168,9 +1182,12 @@
     const stale=value!==null&&(q.stale||conversion.stale);
     const older=stale?[displayPrices[coin],displayPrices.usdt].sort((a,b)=>Math.min(a.at,a.updated)-Math.min(b.at,b.updated))[0]:null;
     const ready=mode==='unlocked'&&liveCoin(coin)&&!connectionProblem;
-    const status=!liveCoin(coin)?'Set a custom connection in Settings.':connectionProblem?'Check connection settings.':mode!=='unlocked'?'Unlock your wallet to refresh.':networkErrors[coin]?'Unable to refresh balance. Showing the last available balance.':!s?'Checking balance…':s.unconfirmed?hidden?'Pending transaction':`${T.formatDisplay(s.unconfirmed)} ${n.ticker} pending`:'';
+    const state=mode==='unlocked'&&!hidden?balanceSync(coin):null;
+    const sync=state?`<div id="asset-sync-status" role="status">${syncBadge(state)}${syncLabels[state]}</div>`:'';
+    const status=!liveCoin(coin)?'Set a custom connection in Settings.':connectionProblem?'Check connection settings.':
+      mode!=='unlocked'?'Unlock your wallet to refresh.':s?.unconfirmed?hidden?'Pending transaction':`${T.formatDisplay(s.unconfirmed)} ${n.ticker} pending`:'';
     patchOverview(`<div class="asset-detail" data-asset="${coin}"><a id="asset-back" href="#wallet" class="text-button">← Overview</a>
-      <div class="asset-focus"><section class="asset-summary" aria-labelledby="asset-name">${coinMark(coin)}<h1 id="asset-name">${escape(n.name)}</h1>
+      <div class="asset-focus"><section class="asset-summary" aria-labelledby="asset-name">${coinMark(coin)}<div class="asset-heading"><h1 id="asset-name">${escape(n.name)}</h1>${sync}</div>
       <div id="asset-balance" class="asset-balance">${hidden?hiddenBalance:total!==null?T.formatDisplay(total):'—'}</div>
       <div id="asset-worth" class="asset-worth">${hidden?hiddenBalance:value!==null?'≈ '+WalletReporting.formatWorth(value)+' USDT':'Price unavailable'}</div>
       <p id="asset-price-age" class="subtle" ${stale&&!hidden?'':'hidden'}>${stale&&!hidden?'Last known · '+WalletReporting.formatPriceAge(older,now):''}</p>
@@ -1951,7 +1968,7 @@
   resetIdle();
   function connectivityChanged(){
     if(!navigator.onLine)lastOffline=Date.now();
-    if(['','#wallet'].includes(location.hash))refreshBalanceViews();
+    if(priceScreen())refreshBalanceViews();
   }
   window.addEventListener('offline',connectivityChanged);
   window.addEventListener('online',connectivityChanged);
@@ -1967,7 +1984,7 @@
       const routine = !active ? [] : location.hash !== '#receive' ? Object.keys(E.NETWORKS) : receiveCoin ? [receiveCoin] : [];
       const targets = new Set([...initialDiscovery, ...routine]);
       // Even if every scan is waiting on the network, retire stale checks.
-      if(['','#wallet'].includes(location.hash) && Object.keys(scans).some(coin=>
+      if(priceScreen() && Object.keys(scans).some(coin=>
         snapshots[coin] && !snapshots[coin].cached && !liveSnapshot(coin)))refreshBalanceViews();
       for (const coin of targets) void refreshLive(coin);
       void checkSentBalances();

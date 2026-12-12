@@ -40,7 +40,8 @@ test wallets are unencrypted. Use disposable test data only.
 
 Overview updates automatically. Each coin has a blue ring while its balance
 is being verified, a green check while the balance is current, or an amber
-**Not synced** warning if verification fails. Unchanged polls stay quiet.
+**Not synced** warning if verification fails. The green check shrinks after
+three seconds. Tap a coin to see its status below the asset name.
 The status below the wallet value reads **Balances synced** once all enabled
 assets have current results. To preview a refresh without changing wallet data,
 open [the local simulator](http://localhost:8787/?simulate=1#wallet) with a

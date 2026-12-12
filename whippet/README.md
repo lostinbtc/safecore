@@ -621,15 +621,18 @@ On Overview, the marker on each coin describes its balance.
 
 - A blue ring means discovery is running or a changed balance is awaiting
   verification. Cached balances start with this ring.
-- A green check stays visible while the balance is current. It pulses briefly
-  after discovery, a manual rescan, a retry, a confirmed balance change or a
-  changed or renewed quote. Unchanged routine polls stay quiet.
+- A green check stays visible while the balance is current. It appears full
+  size for three seconds after discovery, a manual rescan, a retry, a published
+  balance change or an updated quote, then shrinks to about half its diameter.
+  Unchanged routine polls stay quiet.
 - An amber exclamation mark and **Not synced** appear if the connection drops,
   a scan fails or a live result expires. The last available balance stays
   visible. A new live result is needed to restore the check.
 
-Hiding balances hides these markers. Reduced motion keeps the ring still
-and disables the pulse. A missing market price is reported separately.
+Tap a coin to see the same status below its name. The asset screen keeps the
+full icon and a text label. Hiding balances hides these markers. Reduced
+motion keeps the ring still and uses the small Overview check immediately.
+A missing market price is reported separately.
 
 The line below the wallet value stays in place as the status changes.
 **Syncing…** means the wallet is still checking results. **Balances synced**
