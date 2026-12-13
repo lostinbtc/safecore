@@ -83,7 +83,7 @@ const raw=ethers.utils.hexlify(T.serialize(funding)).slice(2),txid=T.parse(raw).
           await page.locator('#send-address').fill(destination);await page.locator('#send-amount').fill('1');await page.locator('#review-send').click();
           await page.locator('#error').waitFor({state:'visible'});
           assert.equal(await page.evaluate(()=>window.__broadcasts.length),1);
-          await page.locator('[data-nav="activity"]').click();
+          await page.locator('[data-nav="activity"]').click();await page.locator('#activity-coins').click();
           await page.locator('[data-activity-coin=pep] summary').click();
           await page.getByText('Submission uncertain — do not resend until checked.',{exact:true}).waitFor();
         }

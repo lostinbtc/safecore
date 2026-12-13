@@ -30,17 +30,15 @@ for(const coin of ['btc','ltc']){
   for(const theme of ['dark','light'])for(const width of [320,390,430]){
    await p.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);await p.setViewportSize({width,height:844});
    const review=await p.locator('#review-send').boundingBox(),cancel=await p.locator('#send-form .form-actions > a').boundingBox();
-   assert.ok(Math.abs(review.width-cancel.width)<1&&Math.abs(review.height-cancel.height)<1,'Matching action dimensions');
-   assert.equal(review.y,cancel.y,'Aligned action row');assert.ok(review.height>=44&&cancel.height>=44,'Touch-sized actions');
-   assert.ok(cancel.x>=review.x+review.width+9,'Distinct tap targets');
+   assert.ok(Math.abs(review.width-cancel.width)<1&&review.height>=48&&cancel.height>=44,'Full-width touch actions');
+   assert.ok(cancel.y>=review.y+review.height,'Distinct tap targets');
    assert.equal(await p.locator('#send-form .form-actions > a').getAttribute('href'),'#wallet');
    for(const field of await p.locator('#send-address, #send-amount').all()){
-    assert.equal((await field.boundingBox()).height,44,'Compact fields keep a usable touch target');
-    assert.deepEqual(await field.evaluate(el=>{const s=getComputedStyle(el);return [s.backgroundColor,s.borderTopWidth,s.borderBottomWidth,s.fontSize];}),['rgba(0, 0, 0, 0)','0px','1px','16px'],'Underline-only fields stay readable in both themes');
+    assert.equal((await field.boundingBox()).height,52);
+    assert.deepEqual(await field.evaluate(el=>{const s=getComputedStyle(el);return [s.backgroundColor!=='rgba(0, 0, 0, 0)',s.borderTopWidth,s.borderRadius,parseFloat(s.fontSize)>=16];}),[true,'1px','14px',true],'Readable fields in both themes');
    }
-   for(const control of await p.locator('#send-form .form-actions > *, #scan-address').all()){
-    await control.hover();assert.deepEqual(await control.evaluate(el=>{const s=getComputedStyle(el);return [s.backgroundColor,s.borderTopWidth,s.borderRadius];}),['rgba(0, 0, 0, 0)','0px','0px'],'Send controls use the unboxed glow style');
-   }
+   assert.ok(await p.locator('#review-send').evaluate(el=>el.classList.contains('primary')));
+   assert.ok((await p.locator('#scan-address').boundingBox()).height>=44);
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   }
   await p.evaluate(()=>document.documentElement.dataset.theme='dark');await p.setViewportSize({width:390,height:844});

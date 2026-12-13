@@ -54,7 +54,7 @@ const E=require('../www/engine.js'),T=require('../www/transactions.js'),ethers=r
  assert.match(await p.locator('#error').innerText(),/higher fee/);assert.equal(await p.evaluate(()=>__broadcasts.length),0);
  await p.evaluate(()=>__relay=1);await p.locator('#broadcast-send').click();await p.waitForFunction(()=>__broadcasts.length===1);
  const sent=await p.evaluate(()=>__broadcasts[0]);assert.equal(sent.coin,'dingo');const tx=T.parse(sent.raw);assert.equal(tx.outputs[0].value,9n*T.COIN);assert.equal(tx.inputs[0].txid,fixtures.dingo.txid);assert.notEqual(tx.inputs[0].txid,fixtures.doge.txid);
- await p.locator('[data-nav=activity]').click();await p.locator('[data-activity-coin=dingo] summary').click();
+ await p.locator('[data-nav=activity]').click();await p.locator('#activity-coins').click();await p.locator('[data-activity-coin=dingo] summary').click();
  assert.ok((await p.locator('[data-activity-coin=dingo] a').first().getAttribute('href')).startsWith('https://explorer.dingocoin.com/tx/'));
  assert.equal(await p.locator('[data-activity-coin=dingo]').innerText().then(t=>t.includes(fixtures.doge.txid)),false);
  await p.locator('[data-nav=security]').click();await p.locator('#custom-connections > summary').click();assert.equal(await p.locator('#endpoint-dingo').inputValue(),'');

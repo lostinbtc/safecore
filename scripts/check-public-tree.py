@@ -36,7 +36,7 @@ for name in filter(None, names):
 
 for required in ['services/blockbook/COPYING', 'services/electrumx/LICENCE',
                  'whippet/www/assets/ethers.LICENSE', 'whippet/www/assets/qrcode.LICENSE',
-                 'whippet/www/assets/jsQR.LICENSE']:
+                 'whippet/www/assets/jsQR.LICENSE', 'whippet/www/assets/Lato.LICENSE']:
     if required not in names:
         problems.append((required, 'required notice not tracked'))
 

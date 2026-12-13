@@ -100,7 +100,7 @@ const password='Public-test-password-123';
           await page.locator('#send-address').fill(destination);await page.locator('#send-amount').fill('1');await page.locator('#review-send').click();
           await page.locator('#error').waitFor({state:'visible'});
           assert.equal(await page.evaluate(()=>window.__broadcasts.length),1);
-          await page.locator('[data-nav="activity"]').click();
+          await page.locator('[data-nav="activity"]').click();await page.locator('#activity-coins').click();
           await page.locator(`[data-activity-coin=${coin}] summary`).click();
           await page.getByText('Submission uncertain — do not resend until checked.',{exact:true}).waitFor();
         }

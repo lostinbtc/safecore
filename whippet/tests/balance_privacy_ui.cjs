@@ -18,7 +18,7 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
  await p.clock.install();await p.clock.pauseAt(new Date());await p.goto('http://localhost:8787/#wallet');
  await p.waitForFunction(()=>document.querySelector('[data-overview-coin="pep"] .holding-balance')?.textContent.includes('4,710.2345'));
  const stored=await p.evaluate(()=>localStorage.getItem('whippet.dev.encrypted.v1'));
- const settings=p.locator('[data-nav="security"]');assert.equal(await settings.innerText(),'Settings');assert.equal(await settings.locator('[data-icon="settings"] svg circle').count(),1);
+ const settings=p.locator('[data-nav="security"]');assert.equal(await settings.innerText(),'Settings');assert.equal(await settings.locator('[data-icon="settings"] svg path').count(),1);
  await settings.click();assert.equal(await p.locator('h1').innerText(),'Settings');assert.equal(await p.locator('#hide-balances').isChecked(),false);
  await p.locator('#hide-balances').check();await p.locator('[data-nav="wallet"]').click();
  const hidden=async()=>{

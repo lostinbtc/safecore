@@ -27,7 +27,7 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
   assert.ok(await p.evaluate(t=>Date.now()-t<4000,restoredAt),'restore must not wait for the reporting delay');
   assert.deepEqual(await p.evaluate(()=>__calls),{pep:1,wht:1},'Only added coins start discovery');
   assert.equal(await p.locator('#wallet-worth').innerText(),'≈ 20.00 USDT*');
-  assert.equal(await p.locator('.wallet-worth').evaluate(el=>getComputedStyle(el).textAlign),'center');
+  assert.equal(await p.locator('.wallet-worth').evaluate(el=>getComputedStyle(el).textAlign),'start');
   const worthBox=await p.locator('.wallet-worth').boundingBox(),barBox=await p.locator('.topbar').boundingBox(),mainBox=await p.locator('#main').boundingBox();
   assert.ok(Math.abs(worthBox.x+worthBox.width/2-mainBox.x-mainBox.width/2)<1,'Wallet value centered in the app');
   assert.ok(worthBox.y-barBox.y-barBox.height<=16,'Compact spacing below header');
@@ -55,36 +55,32 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
   assert.equal(await p.locator('[data-overview-coin=pep] .holding-balance').innerText(),'4,709 PEP');
   for(const width of [320,390,430]){await p.setViewportSize({width,height:844});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}
   await p.screenshot({path:'whippet/test-results/wallet-usdt-total.png',fullPage:true});
-  assert.equal(await p.locator('.overview-rescan').evaluate(el=>getComputedStyle(el).borderRadius),'0px');
+  assert.equal(await p.locator('.wallet-worth #rescan').count(),1);
   for(const theme of ['dark','light'])for(const width of [320,390,430]){
    await p.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);await p.setViewportSize({width,height:844});
    const rescan=await p.locator('#rescan').boundingBox(),nav=await p.locator('.bottom-navigation').boundingBox();
-   assert.ok(Math.abs(rescan.x+rescan.width/2-width/2)<1,'Rescan centered on the overview');
+   const eye=await p.locator('#balance-visibility').boundingBox();
+   assert.ok(rescan.x>=eye.x+eye.width&&rescan.x+rescan.width<=width,'Rescan and privacy controls fit side by side');
    assert.ok(rescan.height>=44&&rescan.y+rescan.height<=nav.y,'Rescan stays clear of navigation');
-   assert.deepEqual(await p.locator('#rescan').evaluate(el=>{const s=getComputedStyle(el);return [s.backgroundColor,s.borderBottomWidth,s.animationName,s.fontSize,s.textDecorationLine];}),['rgba(0, 0, 0, 0)','0px','control-glow','14px','none']);
-   assert.deepEqual(await p.locator('#rescan').evaluate(el=>{const s=getComputedStyle(el,'::after');return [s.animationName,s.pointerEvents,s.filter];}),['control-haze','none','blur(5px)']);
-   assert.ok(await p.locator('.holding-row').evaluateAll(rows=>rows.every(el=>getComputedStyle(el).borderBottomWidth==='0px')),'No asset separators');
+   assert.equal(await p.locator('#rescan').evaluate(el=>el.getAnimations({subtree:true}).length),0,'Idle Rescan consumes no animation frames');
+   assert.ok(await p.locator('.holding-row').evaluateAll(rows=>rows.every(el=>el.getBoundingClientRect().height>=44)),'Compact rows preserve touch targets');
    if(theme==='light'){
     const row=p.locator('.holding-row').first();await row.hover();
     assert.ok(await p.locator('.holding-row').evaluateAll(rows=>rows.every(el=>getComputedStyle(el).backgroundColor==='rgba(0, 0, 0, 0)')),'Light-mode assets stay transparent, including hover');
    }
-   assert.ok(await p.locator('.holding-row').evaluateAll(rows=>rows.every(el=>getComputedStyle(el).paddingTop==='10px'&&el.getBoundingClientRect().height>=44)),'Compact rows preserve touch targets');
-   assert.equal(await p.locator('#rescan').evaluate(el=>getComputedStyle(el).animationDuration),'3.4s');
    assert.equal(await p.locator('.holdings').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px','No divider between wallet value and coins');
   }
   await p.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await p.locator('#rescan').evaluate(el=>getComputedStyle(el).animationName),'none');
   assert.equal(await p.locator('#rescan').evaluate(el=>getComputedStyle(el,'::after').animationName),'none');
   await p.emulateMedia({reducedMotion:'no-preference'});
-  await p.waitForFunction(()=>document.getElementById('rescan').getAnimations().some(a=>a.animationName==='control-glow'&&a.startTime===0));
   await p.evaluate(()=>{window.__oldRescan=document.getElementById('rescan');});
   await p.clock.runFor(4001);
   assert.equal(await p.evaluate(()=>document.getElementById('rescan')===window.__oldRescan),true,'Unchanged polling must preserve the control and its phase');
-  const refreshedGlow=await p.evaluate(()=>{const el=document.getElementById('rescan');return {disabled:el.disabled,classes:el.className,css:getComputedStyle(el).animationName,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,animations:el.getAnimations({subtree:true}).map(a=>({name:a.animationName,start:a.startTime}))};});
-  assert.equal(refreshedGlow.animations.find(a=>a.name==='control-glow')?.start,0,'Polling retains shared phase: '+JSON.stringify(refreshedGlow));
-  assert.equal(refreshedGlow.animations.find(a=>a.name==='control-haze')?.start,0,'Haze shares the same persistent phase');
+  await p.evaluate(()=>{const b=document.createElement('button');b.id='glow-fixture';b.className='glow-control';b.textContent='Fixture';document.body.append(b);});
+  await p.waitForFunction(()=>document.getElementById('glow-fixture').getAnimations().some(a=>a.startTime===0));
   const glow=await p.evaluate(()=>{
-   const el=document.getElementById('rescan');
+   const el=document.getElementById('glow-fixture');
    const a=el.getAnimations().find(a=>a.animationName==='control-glow');a.pause();
    const result=[0,850,1700,2550,3400].map(t=>{a.currentTime=t;return {shadow:getComputedStyle(el).textShadow,opacity:getComputedStyle(el).opacity};});
    a.play();a.startTime=0;return result;
@@ -93,8 +89,6 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
   assert.equal(glow[1].shadow,glow[3].shadow,'Fade-up and fade-down mirror one another');
   assert.notEqual(glow[1].shadow,glow[2].shadow,'Glow fades rather than holding then dropping');
   assert.ok(glow.every(frame=>frame.opacity==='1'),'Text stays legible while its glow phases');
-  await p.evaluate(()=>{const b=document.createElement('button');b.id='glow-fixture';b.className='glow-control';b.textContent='Fixture';document.body.append(b);});
-  await p.waitForFunction(()=>document.getElementById('glow-fixture').getAnimations().some(a=>a.startTime===0));
   await p.locator('#glow-fixture').evaluate(el=>el.disabled=true);
   assert.equal(await p.locator('#glow-fixture').evaluate(el=>getComputedStyle(el).animationName),'none','Disabled controls do not glow');
   await p.locator('#glow-fixture').evaluate(el=>el.remove());

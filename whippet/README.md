@@ -533,14 +533,16 @@ An independent security audit has not been completed.
 
 ## Receiving and address discovery
 
-Receive starts with no asset selected. Choose a coin before an address, QR code,
-copy button or previous/next navigation appears. Once selected, only that coin
-is shown; return to Overview before choosing another. Only enabled, implemented coins
-can receive, including coins with zero balance. This choice is independent of
-Overview and Send and resets when leaving Receive; address-pin preferences do not.
+The Receive tab opens **Your coins**, including enabled coins with a zero
+balance. Select a coin to see its address, QR code, copy button and address
+navigation. **Change** returns to the picker. Leaving Receive clears the
+selection and preserves each coin’s address pin. Quiet refreshes keep the QR
+code in place until the address or its controls need to change.
 Tapping a supported coin row on Overview opens its asset screen, with a larger
 icon, centered balance and estimated value. Receive and Send on that screen
-explicitly choose that coin. The bottom Receive tab still starts without a selection.
+explicitly choose that coin. The Overview and bottom bar shortcuts start with
+the coin picker. **Add coins** sits beside **Your coins**. The wallet name in
+the top bar opens the wallet switcher. A protected wallet keeps its lock button.
 
 An address becomes used when history is detected, not when displayed or copied.
 Receiving advances to the next unused address after a payment is observed.
@@ -586,7 +588,9 @@ Overview's **Rescan** checks all 200 addresses for each listed coin with a
 connection, one coin at a time in batches of ten addresses. The button shows
 the active ticker and position in the scan. The current coin shows a blue ring
 on Overview and its detail screen. Other coins retain their current status.
-With balances hidden, only the count appears on the button.
+With balances hidden, only the count appears on the button. A full discovery
+that finishes successfully after you tap **Rescan** satisfies that request for
+the coin if its result is still current. A failed discovery is retried.
 
 Initial discovery quietly updates the UI after each 20 verified addresses while
 the rest of the scan continues. There are no progress banners or completion
@@ -624,10 +628,21 @@ claim to find every possible balance derived from a seed.
 ## Balances, activity and valuation
 
 Visible, unlocked Overview, Send and Activity refresh the listed coins about every
-4 seconds. Receive refreshes its selected coin. Locking or backgrounding stops
-normal scanning; reopening resumes it.
+4 seconds. Receive refreshes only its selected coin. Once initial discovery
+finishes, the unselected Receive list lets checks expire without starting more
+scans. **Rescan** on Overview, either picker or Activity checks the full
+address range of every monitored coin in the active wallet. Locking or
+backgrounding stops normal scanning. Reopening resumes it.
 
-On Overview, the marker on each coin describes its balance.
+The four-second timer can update a balance without a new fee query when
+the server, tip and address results are unchanged. Such a result is display
+only. If Send encounters that check in progress, it requests a fresh scan
+before selecting inputs. Full discovery, verification, focused refreshes,
+sweeps and new connections retain their fee checks. Public address hashes
+are reused in memory for the same coin, account object and address.
+A list with no priced coins skips routine market quotes.
+
+On Overview, Receive, Send and **By coin**, the marker describes balance freshness.
 
 - A blue ring means discovery is running or a changed balance is awaiting
   verification. Cached balances start with this ring.
@@ -644,6 +659,15 @@ full-size green check and a compact red warning, each with a text label.
 Hiding balances hides these markers. Reduced motion keeps the ring still and
 uses the small Overview check immediately.
 A missing market price is reported separately.
+
+Use the eye on Overview, a coin screen, either picker or Activity to change the same
+**Hide balances** preference as Settings. Payment amounts remain visible
+during entry and review. The coin screen hides recent activity when balances
+are hidden. When synced, it shows up to three distinct transaction IDs and
+confirmation status from the current history. **View all** opens Activity
+with full IDs and local send warnings. **Refresh** checks the selected coin
+and joins any check already in progress. Use **Rescan** on Overview to check
+the full address range for all listed coins.
 
 The line below the wallet value stays in place as the status changes.
 **Syncing…** means the wallet is still checking results. **Balances synced**
@@ -666,10 +690,18 @@ unknown (`*`), not zero. Cache validation checks the derived address pool.
 Cached unspent outputs are discarded and never authorize signing. Send review
 requires fresh, accepted data; unsettled changes block review until rechecked.
 
-Activity includes server history and locally recorded submitted/uncertain sends.
-An unconfirmed or unknown submission is not automatically assumed failed.
-Each supported asset has a collapsed header and shows all 10 transactions on its
-selected history page, without an inner scroll area. Borderless Previous/Next
+Activity opens to **Recent**. Pending entries appear first. The wallet
+orders confirmed history by height within each coin and alternates between
+coins, starting with each coin’s newest entry. Block heights from different
+chains do not establish a global timeline. Electrum history provides IDs
+and heights, so the feed shows confirmation status and omits unverified
+times, amounts and directions. Tap a ticker to filter, expand a row for
+the full ID or use **Show more** for the next ten entries. Unresolved
+submissions stay visible above the feed even when filtering. Check any
+uncertain submission before attempting another payment.
+
+**By coin** groups history and local send records under expandable coin
+headers. Each page shows up to 10 transactions without an inner scroll area. Borderless Previous/Next
 controls and a jump-to-page field sit below the history. All
 loaded history is accessible, newest first. Locally outstanding sends stay above
 the paged list. Refreshes preserve open sections, scroll positions, selected pages
@@ -715,7 +747,7 @@ explicit per-review risk acknowledgment described below.
 
 ## Sending and QR scanning
 
-Send opens with no asset selected. Its asset picker shows listed coins with a
+The Send tab opens **Available coins**. Its asset picker shows listed coins with a
 positive reported balance, including coins without a market price.
 Zero, unknown and coming-soon assets are not selectable. Pending and cached
 balances are labeled; appearing in the picker does not establish spendability.
@@ -732,10 +764,11 @@ selection. Background balance updates do not replace an in-progress send form.
 
 ### Transaction flow
 
-1. Open Send in the bottom bar and choose the asset. Create/restore or unlock a
-   wallet first if needed. Overview only shows wallet value and the coin list.
+1. Open **Send** on Overview or in the bottom bar and choose the asset.
+   Create, restore or unlock a wallet first if needed. To start with a specific
+   coin, tap its row on Overview and choose **Send** on the detail screen.
 2. Enter or scan a recipient and enter the **Total to spend**, including the fee.
-3. Refresh spendable inputs and compute recipient amount, fee and change.
+3. Tap **Review transfer** to refresh spendable inputs and compute the recipient amount, fee and change.
 4. Review the coin, complete address, recipient amount, network fee and total deduction.
 5. Explicitly confirm. Protected wallets require their password again.
 6. Recheck live inputs, sign locally, record the input reservation, then broadcast.
@@ -1177,6 +1210,15 @@ gallery preferences do not override this approved default; all earlier designs
 remain selectable. `scripts/prepare-brand-assets.py <square-source.png>` resamples
 the artwork to the packaged 512px assets (Pillow required only for this developer
 step). It does not alter wallet data or contact a service.
+
+Overview draws a single background behind the wallet value. The earlier stack of
+curves and three gradients triggered a local Android 35 emulator crash while
+reopening a migrated wallet. To change the artwork, edit
+[`docs/wallet-lines.svg`](docs/wallet-lines.svg) or the gradients in
+[`prepare-wallet-lines.cjs`](scripts/prepare-wallet-lines.cjs). Run
+`node whippet/scripts/prepare-wallet-lines.cjs` from the repository root with
+Playwright Chromium installed. Commit the resulting PNG alongside the source.
+The preview and Android package use the same PNG.
 
 Commands below run from the SafeCore repository root, which contains `whippet/`.
 No production service changes are needed to start the preview.

@@ -66,20 +66,34 @@ const recipe = E.recipe(ethers, 'abandon abandon abandon abandon abandon abandon
         assert.equal(calls.filter(c => c.full).length, 13, 'No repeated full scan on routine update');
         if (['fresh', 'cached', 'protected'].includes(scenario)) assert.ok(calls.some(c => !c.full));
       }
+      if(scenario==='receive'){
+        await page.waitForFunction(()=>document.querySelectorAll('#receive-options [data-sync=synced]').length===13);
+        await page.clock.runFor(48000);
+        assert.equal(await page.locator('#receive-options [data-sync=unsynced]').count(),13,'Idle checks expire locally');
+        assert.equal(await page.evaluate(()=>__scans.length),13,'An unselected Receive picker never starts routine scans');
+        await page.locator('[data-coin=pep]').click();
+        await page.locator('#receive-selected-coin [data-sync=synced]').waitFor();
+        await page.evaluate(()=>window.__qr=document.getElementById('qr'));
+        await page.clock.runFor(8100);
+        assert.ok(await page.evaluate(()=>__qr===document.getElementById('qr')),'A quiet poll preserves the QR canvas');
+        assert.ok(await page.evaluate(()=>__scans.length>13&&__scans.slice(13).every(s=>s.coin==='pep'&&!s.full)));
+      }
       await page.locator('[data-nav=wallet]').click();
+      await page.locator('#wallet-worth').waitFor();
       if(scenario==='fresh'){
         for(const width of [320,390,1280]){
           await page.setViewportSize({width,height:844});
           const box=await page.locator('#rescan').boundingBox(),nav=await page.locator('.bottom-navigation').boundingBox();
           assert.ok(box.y+box.height<=nav.y-8,'Rescan clears navigation');
-          assert.ok(Math.abs(box.x+box.width/2-(nav.x+nav.width/2))<2,'Rescan sits at wallet bottom-center');
+          const card=await page.locator('.wallet-worth').boundingBox();
+          assert.ok(box.x>card.x+card.width/2&&box.x+box.width<=card.x+card.width&&box.y>=card.y,'Rescan at top right of the wallet value');
           assert.ok(box.height>=44);
           const rescanColor=await page.locator('#rescan').evaluate(el=>getComputedStyle(el).backgroundColor);
           assert.equal(rescanColor,'rgba(0, 0, 0, 0)');
         }
         await page.evaluate(()=>{document.getElementById('toast').textContent='Fixture notice';document.getElementById('toast').classList.add('visible');});
         const notice=await page.locator('#toast').boundingBox(),button=await page.locator('#rescan').boundingBox();
-        assert.ok(notice.y+notice.height<button.y,'Notices must not cover Rescan');
+        assert.ok(notice.y>button.y+button.height,'Notices must not cover Rescan');
       }
       await page.locator('#rescan').click();
       const expectedFull = scenario === 'retry' ? 27 : 26;

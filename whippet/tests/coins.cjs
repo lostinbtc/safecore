@@ -21,7 +21,7 @@ const store = 'whippet.dev.encrypted.v1';
       await page.reload();
       await page.locator('.holdings').waitFor();
       assert.equal(await page.getByRole('link',{name:'Add coins'}).count(),1);
-      assert.equal(await page.locator('#header-add-coins').evaluate(el=>el.nextElementSibling.matches('.wallets-shortcut')&&el.closest('.topbar')!==null),true,'Add coins sits immediately left of the header wallet icon');
+      assert.equal(await page.locator('.holdings h2 #header-add-coins[href="#coins"]').count(),1,'Coin editor beside the list title');
       assert.equal(await page.locator('.home-heading a[href="#coins"]').count(),0);
       // CI and Android can resolve system fonts differently. DejaVu reproduces
       // the original 320px overflow; generic monospace adds a portable wide case.
@@ -35,7 +35,7 @@ const store = 'whippet.dev.encrypted.v1';
         assert.ok(layout.brand.scroll<=layout.brand.client+1&&layout.brand.right<=layout.lock.x,'Header brand fits beside protected-wallet controls: '+detail);
         assert.equal(layout.logo.width,layout.logo.height,'Logo must not shrink out of square: '+detail);
         assert.ok(layout.lock.width>=44&&layout.lock.height>=44&&layout.add.height>=44&&layout.wallet.width>=44&&layout.wallet.height>=44,'Header tap targets remain accessible: '+detail);
-        assert.ok(layout.lock.right<=layout.add.x&&layout.add.right<=layout.wallet.x&&layout.wallet.right<=width,'Header controls do not overlap or overflow: '+detail);
+        assert.ok(layout.lock.right<=layout.wallet.x&&layout.wallet.right<=width&&layout.add.right<=width,'Header controls do not overlap or overflow: '+detail);
       }
       await page.evaluate(()=>{document.documentElement.style.fontFamily='';});
       assert.equal(await page.locator('[data-overview-coin]').count(),13);
@@ -61,7 +61,7 @@ const store = 'whippet.dev.encrypted.v1';
       assert.equal(await page.evaluate(() => 'doge' in WalletEngine.NETWORKS),true);
       await page.screenshot({path:`whippet/test-results/coins-doge-${width}.png`});
       await page.locator('[data-nav="receive"]').click();
-      assert.match(await page.locator('#receive-coin').innerText(),/Choose an asset/);
+      assert.match(await page.locator('#receive-coin').innerText(),/Your coins/);
       assert.equal(await page.locator('[data-coin="doge"]').count(),1);
       assert.equal(await page.locator('#address, #qr').count(),0);
       await page.locator('[data-nav="wallet"]').click();

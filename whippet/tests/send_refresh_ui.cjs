@@ -39,7 +39,7 @@ const vault=E.unprotected(webcrypto,recipe),sent='cd'.repeat(32),funding='ab'.re
  if(scenario==='reload'){
   await p.locator('#header-add-coins').click();await p.locator('[data-show-coin=pep]').uncheck();
   await p.reload();await p.waitForFunction(()=>__full===12);
-  await p.locator('[data-nav=activity]').click();await p.clock.runFor(8100);
+  await p.locator('[data-nav=activity]').click();await p.locator('#activity-coins').click();await p.clock.runFor(8100);
   assert.equal(await p.evaluate(()=>__confirmations),0,'A pending send cannot restart checks for a removed coin');
   assert.match(await p.locator('[data-activity-coin=pep]').textContent(),/Submitted/,'Keep the unresolved local send visible');
   await p.locator('[data-nav=wallet]').click();await p.locator('#header-add-coins').click();

@@ -37,6 +37,8 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
   for(const theme of ['light','dark']){await p.evaluate(t=>document.documentElement.dataset.theme=t,theme);await checkStatusPosition();}
  }
  await p.setViewportSize({width:390,height:844});
+ assert.equal(await p.locator('#activity-recent').getAttribute('aria-pressed'),'true');
+ await p.locator('#activity-coins').click();
  await p.evaluate(()=>{__hold=false;__release.forEach(resolve=>resolve());});
  for(let i=0;i<3;i++)await p.clock.runFor(4001);
  const coins=()=>p.locator('[data-activity-coin]').evaluateAll(rows=>rows.map(row=>row.dataset.activityCoin));
