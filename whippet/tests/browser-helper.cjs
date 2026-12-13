@@ -2,7 +2,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const {chromium: original} = require('playwright');
 const root = path.resolve(__dirname, '../www');
-const types = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png', '.svg':'image/svg+xml'};
+const types = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png', '.svg':'image/svg+xml', '.ttf':'font/ttf'};
 exports.chromium = {
   async launch(options = {}) {
     // Use Playwright's bundled Chromium unless explicitly overridden.

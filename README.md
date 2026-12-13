@@ -23,8 +23,11 @@ behind this source.
 3. Keep a separate recovery backup. A local recovery copy does not protect
    against losing or resetting your device.
 
-Tap a coin on Overview for its larger icon, centered balance and estimated value,
-with direct Receive and Send controls. Hide balances also masks this screen.
+On Overview, use the eye beside **Wallet value** to hide or show balances.
+**Receive** and **Send** open the coin picker. Tap a coin first to open its
+detail screen with a unit price, sync status and recent transaction IDs.
+The actions on that screen select the coin directly. **Add coins** is beside
+**Your coins**.
 Opening the wallet, automatic checks and **Rescan** use only the listed assets.
 Removing a coin stops its checks and keeps its keys and saved data. Adding it
 back starts a fresh scan for that coin alone.

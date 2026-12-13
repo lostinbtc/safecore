@@ -265,6 +265,15 @@
         previous=null;options={...options,full:true,indices:undefined};}
     }
   }
+  // Keep hashes only as long as the corresponding public account lives.
+  const hashMemo=new WeakMap();
+  function accountHash(coin,account){
+    const entry=hashMemo.get(account);
+    if(entry && entry.coin===coin && entry.address===account.address)return entry.hash;
+    const hash=root.WalletTransactions.scriptHash(coin,account.address);
+    hashMemo.set(account,{coin,address:account.address,hash});
+    return hash;
+  }
   async function scanOnce(coin,accounts,previous=null,options={}){
     const c=client(coin),T=root.WalletTransactions,origin=c.available();
     const checkActive=()=>{if(options.isActive&&!options.isActive()||c.retired)throw Error('Wallet scan cancelled.');if(c.active!==origin||origin.retired)throw new ServerChangedError('Server changed during scan.');};
@@ -273,7 +282,7 @@
     const tip=await c.call('blockchain.headers.subscribe');checkActive();if(!Number.isSafeInteger(tip.height)||tip.height<0)throw Error('Invalid chain height.');
     if(coin==='lky'&&tip.height<276500)throw Error('Luckycoin server has not reached revival replay protection.');
     const query=async account=>{
-      const sh=T.scriptHash(coin,account.address);
+      const sh=accountHash(coin,account);
       const [balance,history,utxos]=await Promise.all([c.call('blockchain.scripthash.get_balance',[sh]),c.call('blockchain.scripthash.get_history',[sh]),c.call('blockchain.scripthash.listunspent',[sh])]);
       checkActive();
       if(!Array.isArray(history)||(!options.sweep&&history.length>1000)||history.some(h=>!validHash(h.tx_hash)||!Number.isInteger(h.height)||h.height< -1)||!Array.isArray(utxos)||(!options.sweep&&utxos.length>100))throw Error('Unexpected address history size or format.');
@@ -303,7 +312,7 @@
     let probeCursor=reusable&&Number.isInteger(previous.probeCursor)?previous.probeCursor:20;
     if(probeCursor>=accounts.length)probeCursor=20;
     const probe=probeDue?accounts.slice(probeCursor,probeCursor+10).map(a=>a.index):[];
-    const changed=accounts.filter(a=>c.dirty.has(T.scriptHash(coin,a.address))).map(a=>a.index);
+    const changed=c.dirty.size?accounts.filter(a=>c.dirty.has(accountHash(coin,a))).map(a=>a.index):[];
     const wanted=targeted?[...new Set(options.indices)]:options.full?accounts.map(a=>a.index):[...new Set([...accounts.slice(0,windowEnd).map(a=>a.index),...used,...probe,...changed])];
     const rows=reusable?previous.rows.slice():accounts.map(emptyRow);
     const queried=new Set(),checked=new Set(),revisions=new Map();
@@ -322,7 +331,7 @@
     // after reconnect/cache restore; explicit Rescan always requests fresh status.
     async function refresh(index){
       checkActive();
-      const account=accounts[index],sh=T.scriptHash(coin,account.address),revision=c.dirty.get(sh),known=c.statuses.get(sh);
+      const account=accounts[index],sh=accountHash(coin,account),revision=c.dirty.get(sh),known=c.statuses.get(sh);
       const status=known&&reusable&&!previous.cached&&!options.full&&!options.verify&&!targeted&&Date.now()-known.at<30000?known.status:await c.call('blockchain.scripthash.subscribe',[sh]);
       if(!validStatus(status))throw Error('Unexpected address status format.');
       // Do not overwrite a newer notification that arrived during this request.
@@ -342,37 +351,46 @@
     frontier=0;while(used.has(frontier))frontier++;
     while(!targeted&&frontier<accounts.length&&!checked.has(frontier)){await refresh(frontier);if(!used.has(frontier))break;while(used.has(frontier))frontier++;}
     checkActive();
-    const relay=await c.call('blockchain.relayfee');
-    checkActive();
-    if(!Number.isFinite(relay)||relay<0)throw Error('Could not verify the network relay fee.');
-    // BTC/LTC use a six-block estimate, not just the relay minimum. A failed
-    // estimate must not hide balances or silently authorize a floor-fee spend.
-    const rules=root.WalletTransactions.policy(coin),rate=Math.max(Number(rules.minRate)/1e8,relay);
-    if(!Number.isFinite(rate)||rate>Number(rules.maxRate)/1e8)throw Error('Fee estimate exceeds development safety limit.');
-    let feeRate=feeUnits(rate);
-    if(!rules.flatFee){
-      try{
-        const estimate=await c.call('blockchain.estimatefee',[6]);
-        if(['dingo','bonc','bch','dash','dgb','jkc','lky','rvn','cat','trmp','flop'].includes(coin)&&estimate===-1){
-          // Electrum's explicit "no estimate" response is common on DINGO.
-          // Use the freshly checked relay rate and Core minimum, never a
-          // fallback after a timeout, malformed response or oversized rate.
-          origin.feeSource=coin==='dingo'?'relay-minimum':'core-minimum';
-        }else{
-          if(!Number.isFinite(estimate)||estimate<=0||estimate>Number(rules.maxRate)/1e8)throw Error('Fee estimate unavailable or above limit.');
-          const observed=[rules.minRate,feeUnits(relay),feeUnits(estimate)];
-          feeRate=observed.reduce((a,b)=>a>b?a:b);
-          if(['dingo','bonc'].includes(coin))origin.feeSource='estimate';
-        }
-      }catch(_){feeRate=null;}
+    // Passive display ticks can check balances without producing a fee quote.
+    // Discovery, changed tips, sends, sweeps and explicit checks retain fresh quotes.
+    const displayOnly=Boolean(options.passive && !options.full && !options.verify && !targeted &&
+      !options.sweep && reusable && !previous.cached && previous.tip===tip.height &&
+      sources.get(previous)===origin && !queried.size);
+    let feeRate=null;
+    if(!displayOnly){
+      const relay=await c.call('blockchain.relayfee');
       checkActive();
+      if(!Number.isFinite(relay)||relay<0)throw Error('Could not verify the network relay fee.');
+      // BTC/LTC use a six-block estimate, not just the relay minimum. A failed
+      // estimate must not hide balances or silently authorize a floor-fee spend.
+      const rules=root.WalletTransactions.policy(coin),rate=Math.max(Number(rules.minRate)/1e8,relay);
+      if(!Number.isFinite(rate)||rate>Number(rules.maxRate)/1e8)throw Error('Fee estimate exceeds development safety limit.');
+      feeRate=feeUnits(rate);
+      if(!rules.flatFee){
+        try{
+          const estimate=await c.call('blockchain.estimatefee',[6]);
+          if(['dingo','bonc','bch','dash','dgb','jkc','lky','rvn','cat','trmp','flop'].includes(coin)&&estimate===-1){
+            // Electrum's explicit "no estimate" response is common on DINGO.
+            // Use the freshly checked relay rate and Core minimum, never a
+            // fallback after a timeout, malformed response or oversized rate.
+            origin.feeSource=coin==='dingo'?'relay-minimum':'core-minimum';
+          }else{
+            if(!Number.isFinite(estimate)||estimate<=0||estimate>Number(rules.maxRate)/1e8)throw Error('Fee estimate unavailable or above limit.');
+            const observed=[rules.minRate,feeUnits(relay),feeUnits(estimate)];
+            feeRate=observed.reduce((a,b)=>a>b?a:b);
+            if(['dingo','bonc'].includes(coin))origin.feeSource='estimate';
+          }
+        }catch(_){feeRate=null;}
+        checkActive();
+      }
     }
     // A failed scan must not consume notifications for rows it never published.
     for(const [sh,revision] of revisions)if(c.dirty.get(sh)===revision)c.dirty.delete(sh);
-    const snapshot={coin,tip:tip.height,rows,complete:true,everUsed:[...used].sort((a,b)=>a-b),queried:queried.size,cached:false,confirmed:rows.reduce((n,r)=>n+r.confirmed,0n),unconfirmed:rows.reduce((n,r)=>n+r.unconfirmed,0n),feeRate,feeSource:origin.feeSource||null,at:Date.now(),probedAt:targeted?previous.probedAt||previous.at:probeDue||options.full||!reusable?Date.now():previous.probedAt||previous.at,probeCursor:!targeted&&probeDue?probeCursor+10:probeCursor};
+    const snapshot={coin,tip:tip.height,rows,complete:true,everUsed:[...used].sort((a,b)=>a-b),queried:queried.size,cached:false,confirmed:rows.reduce((n,r)=>n+r.confirmed,0n),unconfirmed:rows.reduce((n,r)=>n+r.unconfirmed,0n),feeRate,displayOnly,feeSource:displayOnly?null:origin.feeSource||null,at:Date.now(),probedAt:targeted?previous.probedAt||previous.at:probeDue||options.full||!reusable?Date.now():previous.probedAt||previous.at,probeCursor:!targeted&&probeDue?probeCursor+10:probeCursor};
     sources.set(snapshot,origin);return snapshot;
   }
   async function spendable(snapshot,{sweep=false,compressed=true}={}){
+    if(snapshot.displayOnly)throw Error('Refresh the fee before spending.');
     if(snapshot.complete===false)throw Error('Complete wallet discovery before spending.');
     if(snapshot.cached||!isCurrent(snapshot))throw Error('Connection changed. Refresh wallet data before spending.');
     if(!root.WalletTransactions.policy(snapshot.coin).flatFee&&(typeof snapshot.feeRate!=='bigint'||snapshot.feeRate<=0n))throw Error(`${snapshot.coin.toUpperCase()} fee estimate unavailable. Refresh or choose another connection before spending.`);

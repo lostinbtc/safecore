@@ -17,8 +17,8 @@ const assert=require('node:assert/strict'),{chromium}=require('./browser-helper.
     await choice.hover();assert.deepEqual(await choice.evaluate(el=>{const s=getComputedStyle(el);return [s.borderTopWidth,s.backgroundColor];}),['0px','rgba(0, 0, 0, 0)']);
     const box=await choice.boundingBox();assert.ok(box.width>=44&&box.height>=44,'Compact choices retain touch targets');
    }
-   assert.match(await p.locator('.topbar').evaluate(el=>getComputedStyle(el).backgroundColor),/^rgba\(11, 16, 24, 0\.96\d*\)$/);
-   assert.equal(await p.locator('.mobile-brand').evaluate(el=>getComputedStyle(el).color),'rgb(241, 245, 251)');
+   const colors=await p.locator('.topbar').evaluate(el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el.querySelector('.mobile-brand')).color]);
+   assert.deepEqual(colors,colorScheme==='light'?['rgba(255, 255, 255, 0.98)','rgb(16, 32, 57)']:['rgba(11, 20, 34, 0.96)','rgb(244, 248, 255)']);
   }
   await p.locator('[data-theme-choice=light]').click();await p.emulateMedia({colorScheme:'dark'});assert.equal(await theme(),'light');
   await p.reload();assert.equal(await theme(),'light');assert.equal(await p.locator('[data-theme-choice][aria-pressed=true]').getAttribute('data-theme-choice'),'light');

@@ -72,14 +72,15 @@ const recipe = E.recipe(ethers, 'abandon abandon abandon abandon abandon abandon
           await page.setViewportSize({width,height:844});
           const box=await page.locator('#rescan').boundingBox(),nav=await page.locator('.bottom-navigation').boundingBox();
           assert.ok(box.y+box.height<=nav.y-8,'Rescan clears navigation');
-          assert.ok(Math.abs(box.x+box.width/2-(nav.x+nav.width/2))<2,'Rescan sits at wallet bottom-center');
+          const card=await page.locator('.wallet-worth').boundingBox();
+          assert.ok(box.x>card.x+card.width/2&&box.x+box.width<=card.x+card.width&&box.y>=card.y,'Rescan at top right of the wallet value');
           assert.ok(box.height>=44);
           const rescanColor=await page.locator('#rescan').evaluate(el=>getComputedStyle(el).backgroundColor);
           assert.equal(rescanColor,'rgba(0, 0, 0, 0)');
         }
         await page.evaluate(()=>{document.getElementById('toast').textContent='Fixture notice';document.getElementById('toast').classList.add('visible');});
         const notice=await page.locator('#toast').boundingBox(),button=await page.locator('#rescan').boundingBox();
-        assert.ok(notice.y+notice.height<button.y,'Notices must not cover Rescan');
+        assert.ok(notice.y>button.y+button.height,'Notices must not cover Rescan');
       }
       await page.locator('#rescan').click();
       const expectedFull = scenario === 'retry' ? 27 : 26;

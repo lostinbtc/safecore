@@ -540,7 +540,9 @@ can receive, including coins with zero balance. This choice is independent of
 Overview and Send and resets when leaving Receive; address-pin preferences do not.
 Tapping a supported coin row on Overview opens its asset screen, with a larger
 icon, centered balance and estimated value. Receive and Send on that screen
-explicitly choose that coin. The bottom Receive tab still starts without a selection.
+explicitly choose that coin. The Overview and bottom bar shortcuts start with
+the coin picker. **Add coins** sits beside **Your coins**. The wallet name in
+the top bar opens the wallet switcher. A protected wallet keeps its lock button.
 
 An address becomes used when history is detected, not when displayed or copied.
 Receiving advances to the next unused address after a payment is observed.
@@ -586,7 +588,9 @@ Overview's **Rescan** checks all 200 addresses for each listed coin with a
 connection, one coin at a time in batches of ten addresses. The button shows
 the active ticker and position in the scan. The current coin shows a blue ring
 on Overview and its detail screen. Other coins retain their current status.
-With balances hidden, only the count appears on the button.
+With balances hidden, only the count appears on the button. A full discovery
+that finishes successfully after you tap **Rescan** satisfies that request for
+the coin if its result is still current. A failed discovery is retried.
 
 Initial discovery quietly updates the UI after each 20 verified addresses while
 the rest of the scan continues. There are no progress banners or completion
@@ -625,7 +629,15 @@ claim to find every possible balance derived from a seed.
 
 Visible, unlocked Overview, Send and Activity refresh the listed coins about every
 4 seconds. Receive refreshes its selected coin. Locking or backgrounding stops
-normal scanning; reopening resumes it.
+normal scanning. Reopening resumes it.
+
+The four-second timer can update a balance without a new fee query when
+the server, tip and address results are unchanged. Such a result is display
+only. If Send encounters that check in progress, it requests a fresh scan
+before selecting inputs. Full discovery, verification, focused refreshes,
+sweeps and new connections retain their fee checks. Public address hashes
+are reused in memory for the same coin, account object and address.
+A list with no priced coins skips routine market quotes.
 
 On Overview, the marker on each coin describes its balance.
 
@@ -644,6 +656,15 @@ full-size green check and a compact red warning, each with a text label.
 Hiding balances hides these markers. Reduced motion keeps the ring still and
 uses the small Overview check immediately.
 A missing market price is reported separately.
+
+Use the eye beside **Wallet value** or on a coin screen to change the same
+**Hide balances** preference as Settings. Payment amounts remain visible
+during entry and review. The coin screen hides recent activity when balances
+are hidden. When synced, it shows up to three distinct transaction IDs and
+confirmation status from the current history. **View all** opens Activity
+with full IDs and local send warnings. **Refresh** checks the selected coin
+and joins any check already in progress. Use **Rescan** on Overview to check
+the full address range for all listed coins.
 
 The line below the wallet value stays in place as the status changes.
 **Syncing…** means the wallet is still checking results. **Balances synced**
@@ -732,8 +753,9 @@ selection. Background balance updates do not replace an in-progress send form.
 
 ### Transaction flow
 
-1. Open Send in the bottom bar and choose the asset. Create/restore or unlock a
-   wallet first if needed. Overview only shows wallet value and the coin list.
+1. Open **Send** on Overview or in the bottom bar and choose the asset.
+   Create, restore or unlock a wallet first if needed. To start with a specific
+   coin, tap its row on Overview and choose **Send** on the detail screen.
 2. Enter or scan a recipient and enter the **Total to spend**, including the fee.
 3. Refresh spendable inputs and compute recipient amount, fee and change.
 4. Review the coin, complete address, recipient amount, network fee and total deduction.

@@ -67,22 +67,14 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),T
    for(const selector of ['.asset-summary > img','#asset-balance','#asset-worth']){
     const box=await p.locator(selector).boundingBox();assert.ok(Math.abs(box.x+box.width/2-center)<1);
    }
-   assert.ok(Math.abs((await p.locator('.asset-summary > img').boundingBox()).width-127.6)<1);
+   assert.ok(Math.abs((await p.locator('.asset-summary > img').boundingBox()).width-64)<1);
    const mark=await p.locator('.asset-summary > img').boundingBox(),header=await p.locator('.topbar').boundingBox(),nav=await p.locator('.bottom-navigation').boundingBox();
-   assert.ok(Math.abs(mark.y+mark.height/2+74-(header.y+header.height+nav.y)/2)<1,'Enlarged asset icon floats above its previous centered position');
+   assert.ok(mark.y>=header.y+header.height&&mark.y+mark.height<nav.y,'Coin artwork stays between the top bar and navigation');
    const title=await p.locator('#asset-name').boundingBox();assert.ok(title.y>=mark.y+mark.height,'Logo does not overlap asset name');
    const indicator=await sync.boundingBox(),balance=await p.locator('#asset-balance').boundingBox();
    assert.ok(indicator.y>=title.y+title.height && indicator.y+indicator.height<=balance.y,'Sync fits between name and amount');
-   const unchanged=await p.evaluate(()=>{
-    const nodes=['#asset-balance','#asset-worth','.asset-actions'].map(s=>document.querySelector(s));
-    const before=nodes.map(n=>n.getBoundingClientRect().y);
-    const logo=document.querySelector('.asset-summary > img'),title=document.querySelector('#asset-name');
-    logo.style.transform=title.style.transform='none';
-    const after=nodes.map(n=>n.getBoundingClientRect().y);
-    logo.style.removeProperty('transform');title.style.removeProperty('transform');
-    return before.every((y,i)=>y===after[i]);
-   });
-   assert.equal(unchanged,true,'Floating logo/name must not move amount, price or actions');
+   const actionRow=await p.locator('.asset-actions').boundingBox();
+   assert.ok(actionRow.y>=balance.y+balance.height&&actionRow.y+actionRow.height<=nav.y,'Transfer controls clear balance and navigation');
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    assert.equal(await p.evaluate(()=>document.documentElement.scrollHeight>innerHeight),false,'No scrolling when asset details fit');
    for(const selector of ['#asset-receive','#asset-send'])assert.ok((await p.locator(selector).boundingBox()).height>=44);

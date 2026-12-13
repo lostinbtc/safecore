@@ -9,6 +9,7 @@ relicensing of them.
 | ElectrumX fork | MIT; [full license](services/electrumx/LICENCE), Neil Booth / Electrum developers |
 | Pepecoin Blockbook fork | GNU AGPL-3.0; [full license](services/blockbook/COPYING), SatoshiLabs / Trezor and contributors; [dated fork notice](services/blockbook/README.md), original notices retained in source |
 | ethers.js 5.7.2 | MIT; [wallet license](whippet/www/assets/ethers.LICENSE), [offline recovery license](recovery/assets/ethers.LICENSE); both bundles are identical |
+| Lato Regular, Bold and Heavy | Łukasz Dziedzic, SIL Open Font License 1.1. [Bundled copyright and license](whippet/www/assets/Lato.LICENSE) |
 | QRCode.js | MIT; [full license](whippet/www/assets/qrcode.LICENSE) |
 | jsQR 1.4.0 | Apache-2.0; [full license](whippet/www/assets/jsQR.LICENSE) |
 | Shibacoin logo | Upstream MIT notice and provenance in [bundled license](whippet/www/assets/shibacoin.LICENSE); trademark rights remain with their owners |

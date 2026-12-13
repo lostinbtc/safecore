@@ -82,7 +82,7 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
  assert.ok(Math.abs((await marker.boundingBox()).width-8)<.25,'A disconnect immediately shrinks the marker');
  const red=await marker.evaluate(el=>getComputedStyle(el).backgroundColor);
  assert.equal(red,'rgb(255, 99, 105)');
- assert.equal(await summary.evaluate(el=>getComputedStyle(el).color),red);
+ assert.equal(await summary.evaluate(el=>getComputedStyle(el).color),'rgb(255, 173, 180)','Light red text contrasts with the dark wallet card');
  assert.equal(await pep.locator('.sync-warning').evaluate(el=>getComputedStyle(el).color),red);
  assert.match(await pep.getAttribute('aria-label'),/Not synced/);
  assert.equal(await pep.locator('.holding-balance').innerText(),'101 PEP');
@@ -190,8 +190,8 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
  await p.setViewportSize({width:390,height:420});
  assert.equal(await p.evaluate(()=>document.documentElement.scrollHeight>innerHeight),true,'Small screens retain scrolling');
  await p.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
- const last=await p.locator('[data-overview-coin]').last().boundingBox(),rescanBox=await p.locator('#rescan').boundingBox();
- assert.ok(last.y+last.height<=rescanBox.y,'Last asset can scroll clear of fixed controls');
+ const last=await p.locator('[data-overview-coin]').last().boundingBox(),navBox=await p.locator('.bottom-navigation').boundingBox();
+ assert.ok(last.y+last.height<=navBox.y,'Last asset can scroll clear of fixed controls');
  await p.setViewportSize({width:390,height:844});
  await p.locator('#header-add-coins').click();
  await p.locator('[data-show-coin=bel]').waitFor();
