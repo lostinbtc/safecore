@@ -1,19 +1,17 @@
 {
-  "tag": "v0.1.0-test.24",
-  "filename": "SafeCore-0.1.0-test.24.apk",
-  "artifact_commit": "9143ca140b74e4fee3e98ab1e55a7be0f40f9d77",
-  "sha256": "f04773ba94d61b9775f039c4181e4038bb101a609cb98f1b1ead3f2de228fe6b",
+  "tag": "v0.1.0-test.25",
+  "filename": "SafeCore-0.1.0-test.25.apk",
+  "artifact_commit": "494074e8c93768bb92c1e9e12066d3f8ff34921d",
+  "sha256": "9420944c3bad63ffe830cdfdd58ddd8ac1ed79d6bf2b0145c73ee688991d56aa",
   "certificate_sha256": "496612811bbc85ab813300a8b18bdcc6257e08ed3e0eff9e05475a8641662f98",
   "debug_tools": false,
-  "version_code": 24,
+  "version_code": 25,
   "changes": [
-    "Add coins controls the assets checked when opening or resuming a wallet, during automatic refreshes and on Rescan. Removing an asset stops its checks and keeps its keys and saved data. Adding it back starts a scan for that asset alone.",
-    "After restoring a new wallet, select the coins you expect to find. Wallet value, sync status and the Send picker follow that list. Activity retains unresolved local send warnings.",
-    "Blue rings show active checks, green checks shrink after three seconds and compact red warnings flag assets that are not synced. Each asset screen shows its status. Rescan shows the active coin and progress.",
-    "The status stays under the wallet value. The price footnote appears only when a listed coin has no usable quote. Older prices show their age.",
-    "Android retries interrupted wallet storage startup after resuming from the background. Try again is available if the store still cannot open.",
-    "Five additional fallback connections cover Bitcoin, Bitcoin Cash, Dingocoin and Pepecoin. Custom server selections stay pinned.",
-    "The project now verifies the ElectrumX runtime and dependencies in CI and retries rate-limited Maven downloads.",
-    "Android version code 24 uses the existing test signing identity with debugging disabled. Back up and update in place. Keep the app installed and preserve its data. Test.23 remains available."
+    "Overview, Send, Receive and Activity share a compact phone layout. Open the wallet switcher from the wallet name or use the eye to hide balances. Unit prices and totals have separate space on narrow screens.",
+    "Activity opens to Recent with pending transactions first, then payments grouped by local date using reported block times. Use By coin for a single asset’s history.",
+    "Recent shows sent and received amounts, self transfers and net changes when details are available. Tap a payment for the transaction ID, confirmations and any known fee. USDT estimates use the displayed quote at viewing time.",
+    "Recent asks each coin’s existing server for block times and transaction details. That server can see the requested heights and transaction IDs. SafeCore reuses results in memory and clears them on lock or wallet switch.",
+    "Receive keeps the QR code steady during quiet updates. Routine balance checks skip redundant fee requests. Send still requires fresh checks before spending.",
+    "Android version code 25 uses the existing test signing identity with debugging disabled. Back up and update in place. Keep the app installed and preserve its data. Test.24 remains available."
   ]
 }
