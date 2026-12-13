@@ -14,7 +14,7 @@ function fixture(mode='ok'){
    else if(p==='/blocks/tip/height')value='500';
    else if(p==='/fee-estimates')value=state==='fee-failure'?null:state==='high-fee'?{'6':1001}:state==='estimate'?{'2':50,'6':20,'12':10}:{};
    else if(p==='/scripthash/'+forward)value={chain_stats:{funded_txo_sum:'9007199254740993',spent_txo_sum:0},mempool_stats:{funded_txo_sum:0,spent_txo_sum:0}};
-   else if(p==='/scripthash/'+forward+'/txs')value=[{txid,status:{confirmed:true,block_height:100}}];
+   else if(p==='/scripthash/'+forward+'/txs')value=[{txid,status:{confirmed:true,block_height:100,block_time:1700000000}}];
    else if(p==='/scripthash/'+forward+'/utxo'){
     value=state==='spent'?[]:[{txid,vout:0,confirmed:true,value:'9007199254740993'}];
     if(state==='duplicate')value.push({...value[0]});
@@ -35,6 +35,10 @@ function fixture(mode='ok'){
  const f=fixture();try{
   const s=await f.N.scan('bel',accounts,null,{full:true});assert.equal(s.confirmed,9007199254740993n);assert.equal(s.feeRate,10000n);
   assert.equal(f.N.client('bel').active.feeSource,'core-minimum');
+  const reader=f.N.activityReader(s),before=f.calls.length;
+  assert.equal(await reader.time(s.rows[0].history[0]),1700000000);
+  assert.equal(f.calls.length,before,'Use the timestamp from the existing history response');
+  assert.equal(await reader.transaction(txid),raw);
   const outputs=await f.N.spendable(s);assert.equal(outputs.length,1);assert.equal(outputs[0].value,9007199254740993n);
   await f.N.checkInputs('bel',outputs);f.set('spent');await assert.rejects(()=>f.N.checkInputs('bel',outputs),/spent/);
   f.set('estimate');const updated=await f.N.scan('bel',accounts,null,{full:true});assert.equal(updated.feeRate,20000n);

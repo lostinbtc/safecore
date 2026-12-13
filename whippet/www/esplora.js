@@ -45,7 +45,9 @@
             if(!hash(row.txid)||seen.has(row.txid))throw Error('Duplicate or invalid Bellscoin history.');
             const height=this.height(row.status);if(page&&height===0)throw Error('Unconfirmed entry in confirmed history page.');
             if(height){confirmed++;last=row.txid;}
-            seen.add(row.txid);result.push({tx_hash:row.txid,height});
+            const tx={tx_hash:row.txid,height};
+            if(height&&Number.isSafeInteger(row.status.block_time))tx.block_time=row.status.block_time;
+            seen.add(row.txid);result.push(tx);
           }
           if(result.length>1000)throw Error('Bellscoin history exceeds the supported limit.');
           if(confirmed<25)return result.sort((a,b)=>(a.height||Number.MAX_SAFE_INTEGER)-(b.height||Number.MAX_SAFE_INTEGER)||a.tx_hash.localeCompare(b.tx_hash));

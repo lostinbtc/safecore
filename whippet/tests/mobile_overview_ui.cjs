@@ -103,7 +103,8 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
   await p.locator('[data-nav=activity]').tap();
   await p.locator('.recent-tx').first().waitFor();
   assert.equal(await p.locator('.recent-tx').count(),2,'Recent deduplicates history from multiple addresses');
-  assert.match(await p.locator('.recent-tx summary').first().innerText(),/Pending/);
+  assert.equal(await p.locator('.recent-heading').first().innerText(),'Pending');
+  assert.match(await p.locator('.recent-tx summary').first().innerText(),/Awaiting confirmation/);
   await p.locator('#activity-coins').tap();
   await p.locator('[data-activity-coin=btc] summary').tap();await shot('by-coin');
   await p.locator('#activity-recent').tap();

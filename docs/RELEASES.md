@@ -9,6 +9,33 @@ with the release checksum and inspect its signing-certificate fingerprint with
 Android's `apksigner verify --print-certs`. Hashes detect changed bytes; they are
 not an independent security audit or proof that source is safe.
 
+## Test.25
+
+- Overview, Send, Receive and Activity share a compact phone layout. Tap the
+  wallet name to switch wallets or the eye to hide balances. Unit prices
+  have their own space beside totals on narrow screens.
+- **Activity** opens to **Recent**. Pending transactions come first. Confirmed
+  payments are grouped by local date using reported block times. For one
+  asset’s history, open **By coin**.
+- Recent shows received amounts, payments sent outside the wallet, self
+  transfers and net changes when transaction details are available. Tap a
+  row for the ID, confirmations and any known network fee. Sent amounts
+  exclude change and fees. USDT estimates use the displayed quote at
+  viewing time. Older quotes carry a **Last known** label.
+- Recent requests public transaction details and block times from each
+  coin’s existing server. The server can see the transaction IDs and block
+  heights requested. SafeCore reuses results in memory and clears them on
+  lock or wallet switch. IDs and confirmation status remain accessible
+  when amounts or dates are unavailable.
+- Receive keeps the QR code steady during quiet updates. Routine balance
+  checks skip redundant fee requests. Send still requires fresh checks
+  before spending.
+
+Android versionCode 25 / versionName `0.1.0-test.25`. Debugging is disabled.
+This development prerelease uses the existing test signing identity. Back up
+before updating in place. Keep the app installed and preserve its data.
+Test.24 remains available. SafeCore has not been independently audited.
+
 ## Test.24
 
 - **Add coins** now controls which assets SafeCore checks. Opening a wallet,

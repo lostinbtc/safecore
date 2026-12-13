@@ -690,15 +690,32 @@ unknown (`*`), not zero. Cache validation checks the derived address pool.
 Cached unspent outputs are discarded and never authorize signing. Send review
 requires fresh, accepted data; unsettled changes block review until rechecked.
 
-Activity opens to **Recent**. Pending entries appear first. The wallet
-orders confirmed history by height within each coin and alternates between
-coins, starting with each coin’s newest entry. Block heights from different
-chains do not establish a global timeline. Electrum history provides IDs
-and heights, so the feed shows confirmation status and omits unverified
-times, amounts and directions. Tap a ticker to filter, expand a row for
-the full ID or use **Show more** for the next ten entries. Unresolved
-submissions stay visible above the feed even when filtering. Check any
-uncertain submission before attempting another payment.
+Activity opens to **Recent**. Pending transactions appear first. Confirmed
+transactions are grouped by local calendar date using the reported block
+time, which can differ from the time you made a payment. Recent compares
+block times across coins and uses the newest remaining block from each
+coin to build the next page. Use **Show more** for the next ten entries
+or **By coin** for a single coin’s history.
+
+Tap an entry for the transaction ID, confirmation count and any known
+network fee. **Sent** shows the amount paid outside this wallet’s monitored
+address pool. It excludes change and the fee. **Received** totals outputs
+to this pool. A transfer within the pool is labeled **Self transfer**.
+For mixed inputs, **Net change** shows the difference between the wallet’s
+outputs and its inputs. USDT values use the current display quote or a
+labeled last-known quote. They are estimates at viewing time.
+
+Recent requests block headers, public transactions and relevant previous
+outputs from the same server used by each monitored coin. That server can
+see which public transaction IDs and heights you request. Bellscoin’s HTTPS
+adapter uses the block time in the history response. SafeCore checks the
+transaction bytes against their IDs and compares output scripts locally.
+Neither the block time nor the server’s history is independent proof of
+chain inclusion. The wallet keeps parsed details in memory, limits these
+lookups to four at once and clears them on lock or wallet switch.
+If details are missing or unsupported, you can still expand the entry for
+its ID and confirmation status. Unresolved submissions stay above the feed.
+Check any uncertain submission before attempting another payment.
 
 **By coin** groups history and local send records under expandable coin
 headers. Each page shows up to 10 transactions without an inner scroll area. Borderless Previous/Next
@@ -1384,7 +1401,9 @@ executable. Run `npm run test:browser` for all suites. Individual examples:
 node whippet/tests/browser.cjs
 node whippet/tests/wallets.cjs
 node whippet/tests/scanner_ui.cjs
+node whippet/tests/activity.cjs
 node whippet/tests/activity_ui.cjs
+node whippet/tests/recent_activity_ui.cjs
 ```
 
 Additional suites cover coin visibility, cached/offline state, reset and icons.
