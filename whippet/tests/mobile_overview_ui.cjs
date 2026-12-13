@@ -63,7 +63,25 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
    await p.locator('.overview-actions a[href="#'+route+'"]').tap();
    await p.locator('[data-nav="'+route+'"].active').waitFor();
    assert.equal(await p.locator('#send-form,#address').count(),0,'Shortcut still requires an explicit coin');
-   await shot(route);
+   assert.equal(await p.locator('input[type=search],#coin-search').count(),0);
+   assert.doesNotMatch(await p.locator('main').innerText(),/Choose (a coin|an asset)/i);
+   for(const [width,height] of [[320,640],[384,748]]){
+    await p.setViewportSize({width,height});
+    await shot(route+'-'+width);
+    const rows=await p.evaluate(()=>{
+     const bottom=document.querySelector('.bottom-navigation').getBoundingClientRect().top;
+     return [...document.querySelectorAll('button.holding-row')].filter(el=>el.getBoundingClientRect().height>=44&&el.getBoundingClientRect().bottom<=bottom&&el.scrollWidth<=el.clientWidth).length;
+    });
+    assert.equal(rows,6,route+' fits on '+width);
+   }
+   assert.equal(await p.locator('button.holding-row [data-sync=synced]').count(),6);
+   await p.locator('#balance-visibility').tap();
+   assert.doesNotMatch(await p.locator('main').innerHTML(),/0\.03175/);
+   await p.locator('#balance-visibility').tap();
+   if(route==='send'){
+    await p.locator('[data-send-coin=btc]').tap();
+    await p.locator('#send-address').waitFor();await shot('send-btc');
+   }
    await p.locator('[data-nav=wallet]').tap();
   }
   await p.locator('[data-overview-coin=btc]').tap();await p.locator('#asset-balance').waitFor();await shot('detail');
@@ -82,6 +100,16 @@ const {chromium}=require('./browser-helper.cjs'),E=require('../www/engine.js'),e
   for(const route of ['activity','security']){
    await p.locator('[data-nav='+route+']').tap();await p.locator('[data-nav='+route+'].active').waitFor();await shot(route);
   }
+  await p.locator('[data-nav=activity]').tap();
+  await p.locator('.recent-tx').first().waitFor();
+  assert.equal(await p.locator('.recent-tx').count(),2,'Recent deduplicates history from multiple addresses');
+  assert.match(await p.locator('.recent-tx summary').first().innerText(),/Pending/);
+  await p.locator('#activity-coins').tap();
+  await p.locator('[data-activity-coin=btc] summary').tap();await shot('by-coin');
+  await p.locator('#activity-recent').tap();
+  assert.equal(await p.locator('.recent-tx').count(),2,'Switching back to Recent repaints unchanged history');
+  assert.equal(await p.locator('[data-activity-coin]').count(),0);
+  await p.locator('[data-nav=security]').tap();
   await p.locator('[data-theme-choice=light]').tap();await p.locator('[data-nav=wallet]').tap();await p.locator('#wallet-worth').waitFor();
   await shot('light');assert.deepEqual(errors,[]);
   console.log('PASS: six listed assets clear navigation on 320–390px phones, original logo, privacy, explicit selection, wallet actions and theme.');

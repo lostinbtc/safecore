@@ -61,7 +61,7 @@ const store = 'whippet.dev.encrypted.v1';
       assert.equal(await page.evaluate(() => 'doge' in WalletEngine.NETWORKS),true);
       await page.screenshot({path:`whippet/test-results/coins-doge-${width}.png`});
       await page.locator('[data-nav="receive"]').click();
-      assert.match(await page.locator('#receive-coin').innerText(),/Choose an asset/);
+      assert.match(await page.locator('#receive-coin').innerText(),/Your coins/);
       assert.equal(await page.locator('[data-coin="doge"]').count(),1);
       assert.equal(await page.locator('#address, #qr').count(),0);
       await page.locator('[data-nav="wallet"]').click();

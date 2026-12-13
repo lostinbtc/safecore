@@ -73,7 +73,7 @@ const E=require('../www/engine.js'),ethers=require('../www/assets/ethers.umd.min
   assert.equal(await p.locator('#endpoint-shic').inputValue(),'');
   assert.equal(await p.locator('#endpoint-current-shic').innerText(),'Using default server');
   assert.doesNotMatch(await p.locator('#custom-connections').innerText(),/shibacoinshic\.org/);
-  await p.locator('[data-nav=activity]').click();
+  await p.locator('[data-nav=activity]').click();await p.locator('#activity-coins').click();
   await p.locator('[data-activity-coin=pep]').waitFor();
   assert.deepEqual(await p.locator('[data-activity-coin]').evaluateAll(rows=>rows.map(row=>row.dataset.activityCoin)),['pep','shic'],'Activity excludes coins without recorded transactions');
   await p.locator('[data-nav=receive]').click();

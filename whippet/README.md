@@ -533,11 +533,11 @@ An independent security audit has not been completed.
 
 ## Receiving and address discovery
 
-Receive starts with no asset selected. Choose a coin before an address, QR code,
-copy button or previous/next navigation appears. Once selected, only that coin
-is shown; return to Overview before choosing another. Only enabled, implemented coins
-can receive, including coins with zero balance. This choice is independent of
-Overview and Send and resets when leaving Receive; address-pin preferences do not.
+The Receive tab opens **Your coins**, including enabled coins with a zero
+balance. Select a coin to see its address, QR code, copy button and address
+navigation. **Change** returns to the picker. Leaving Receive clears the
+selection and preserves each coin’s address pin. Quiet refreshes keep the QR
+code in place until the address or its controls need to change.
 Tapping a supported coin row on Overview opens its asset screen, with a larger
 icon, centered balance and estimated value. Receive and Send on that screen
 explicitly choose that coin. The Overview and bottom bar shortcuts start with
@@ -628,8 +628,11 @@ claim to find every possible balance derived from a seed.
 ## Balances, activity and valuation
 
 Visible, unlocked Overview, Send and Activity refresh the listed coins about every
-4 seconds. Receive refreshes its selected coin. Locking or backgrounding stops
-normal scanning. Reopening resumes it.
+4 seconds. Receive refreshes only its selected coin. Once initial discovery
+finishes, the unselected Receive list lets checks expire without starting more
+scans. **Rescan** on Overview, either picker or Activity checks the full
+address range of every monitored coin in the active wallet. Locking or
+backgrounding stops normal scanning. Reopening resumes it.
 
 The four-second timer can update a balance without a new fee query when
 the server, tip and address results are unchanged. Such a result is display
@@ -639,7 +642,7 @@ sweeps and new connections retain their fee checks. Public address hashes
 are reused in memory for the same coin, account object and address.
 A list with no priced coins skips routine market quotes.
 
-On Overview, the marker on each coin describes its balance.
+On Overview, Receive, Send and **By coin**, the marker describes balance freshness.
 
 - A blue ring means discovery is running or a changed balance is awaiting
   verification. Cached balances start with this ring.
@@ -657,7 +660,7 @@ Hiding balances hides these markers. Reduced motion keeps the ring still and
 uses the small Overview check immediately.
 A missing market price is reported separately.
 
-Use the eye beside **Wallet value** or on a coin screen to change the same
+Use the eye on Overview, a coin screen, either picker or Activity to change the same
 **Hide balances** preference as Settings. Payment amounts remain visible
 during entry and review. The coin screen hides recent activity when balances
 are hidden. When synced, it shows up to three distinct transaction IDs and
@@ -687,10 +690,18 @@ unknown (`*`), not zero. Cache validation checks the derived address pool.
 Cached unspent outputs are discarded and never authorize signing. Send review
 requires fresh, accepted data; unsettled changes block review until rechecked.
 
-Activity includes server history and locally recorded submitted/uncertain sends.
-An unconfirmed or unknown submission is not automatically assumed failed.
-Each supported asset has a collapsed header and shows all 10 transactions on its
-selected history page, without an inner scroll area. Borderless Previous/Next
+Activity opens to **Recent**. Pending entries appear first. The wallet
+orders confirmed history by height within each coin and alternates between
+coins, starting with each coin’s newest entry. Block heights from different
+chains do not establish a global timeline. Electrum history provides IDs
+and heights, so the feed shows confirmation status and omits unverified
+times, amounts and directions. Tap a ticker to filter, expand a row for
+the full ID or use **Show more** for the next ten entries. Unresolved
+submissions stay visible above the feed even when filtering. Check any
+uncertain submission before attempting another payment.
+
+**By coin** groups history and local send records under expandable coin
+headers. Each page shows up to 10 transactions without an inner scroll area. Borderless Previous/Next
 controls and a jump-to-page field sit below the history. All
 loaded history is accessible, newest first. Locally outstanding sends stay above
 the paged list. Refreshes preserve open sections, scroll positions, selected pages
@@ -736,7 +747,7 @@ explicit per-review risk acknowledgment described below.
 
 ## Sending and QR scanning
 
-Send opens with no asset selected. Its asset picker shows listed coins with a
+The Send tab opens **Available coins**. Its asset picker shows listed coins with a
 positive reported balance, including coins without a market price.
 Zero, unknown and coming-soon assets are not selectable. Pending and cached
 balances are labeled; appearing in the picker does not establish spendability.
@@ -757,7 +768,7 @@ selection. Background balance updates do not replace an in-progress send form.
    Create, restore or unlock a wallet first if needed. To start with a specific
    coin, tap its row on Overview and choose **Send** on the detail screen.
 2. Enter or scan a recipient and enter the **Total to spend**, including the fee.
-3. Refresh spendable inputs and compute recipient amount, fee and change.
+3. Tap **Review transfer** to refresh spendable inputs and compute the recipient amount, fee and change.
 4. Review the coin, complete address, recipient amount, network fee and total deduction.
 5. Explicitly confirm. Protected wallets require their password again.
 6. Recheck live inputs, sign locally, record the input reservation, then broadcast.

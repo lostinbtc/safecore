@@ -36,7 +36,7 @@ const E=require('../www/engine.js'),T=require('../www/transactions.js'),ethers=r
  assert.equal(await page.locator('#one-coin-fee').count(),0);assert.match(await page.locator('#send-form').innerText(),/Core minimum/);
  await page.locator('#review-send').click();await page.locator('#broadcast-send').waitFor();
  assert.match(await page.locator('.send-review').innerText(),/4\.9999773/);assert.match(await page.locator('.send-review').innerText(),/0\.0000227/);
- await page.locator('[data-nav=activity]').click();await page.locator('[data-activity-coin=bel] summary').click();
+ await page.locator('[data-nav=activity]').click();await page.locator('#activity-coins').click();await page.locator('[data-activity-coin=bel] summary').click();
  assert.equal(await page.locator('[data-activity-coin=bel] a').first().getAttribute('href'),'https://nintondo.io/bells/explorer/tx/'+txid);
  await page.locator('[data-nav=security]').click();await page.locator('#custom-connections > summary').click();
  assert.equal(await page.locator('#endpoint-bel').inputValue(),'');assert.equal(await page.locator('#endpoint-bel').getAttribute('placeholder'),'wss://server:port/path');

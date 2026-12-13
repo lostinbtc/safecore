@@ -11,7 +11,7 @@ const explorers={bch:'https://blockchair.com/bitcoin-cash/transaction/',dash:'ht
   const visits=[];
   for(const base of Object.values(explorers))await c.route(new URL(base).origin+'/**',r=>{visits.push(r.request().url());return r.fulfill({status:200,body:'Isolated explorer fixture'});});
   const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.clock.install();await p.goto('http://localhost:8787/#activity');
-  assert.equal(await p.locator('.page-head').innerText(),'Activity');assert.equal(await p.locator('.activity-asset[open]').count(),0);
+  assert.equal(await p.locator('.page-head h1').innerText(),'Activity');assert.equal(await p.locator('.activity-asset[open]').count(),0);
   const installHistory=()=>{
    const original=WalletNetwork.scan;WalletNetwork.scan=async(...args)=>{const s=await original(...args);s.rows[0].history=Array.from({length:window.__historyCount??40},(_,i)=>({tx_hash:(s.coin==='pep'?'a':'b').repeat(62)+i.toString(16).padStart(2,'0'),height:500-i+(window.__historyShift||0)}));if(s.coin==='btc')s.rows[0].history[1].tx_hash=s.rows[0].history[1].tx_hash.toUpperCase();if(window.__badTxid)s.rows[0].history[0].tx_hash=window.__badTxid;return s;};
    const v=JSON.parse(localStorage.getItem('whippet.dev.encrypted.v1'));
@@ -26,8 +26,22 @@ const explorers={bch:'https://blockchair.com/bitcoin-cash/transaction/',dash:'ht
    ]));
   };
   async function checkFirstPages(){
+   assert.equal(await p.locator('#activity-recent').getAttribute('aria-pressed'),'true');
    await p.evaluate(installHistory);
    await p.clock.runFor(4001);
+   await p.waitForFunction(()=>document.querySelector('#activity-heading p')?.textContent==='523 transactions across 13 coins');
+   assert.equal(await p.locator('.recent-tx').count(),10);
+   assert.equal(await p.locator('.recent-warning').count(),3);
+   await p.locator('#more-activity').click();
+   assert.equal(await p.locator('.recent-tx').count(),20);
+   await p.locator('[data-activity-filter=pep]').click();
+   assert.equal(await p.locator('.recent-tx[data-tx-coin=pep]').count(),10);
+   assert.equal(await p.locator('.recent-warning').count(),3,'Filtering must keep unresolved submissions visible');
+   const newest=p.locator('.recent-tx').first();
+   await newest.locator('summary').click();
+   assert.equal(await newest.locator('code').innerText(),'a'.repeat(62)+'00');
+   await p.clock.runFor(4001);assert.equal(await newest.getAttribute('open'),'');
+   await p.locator('#activity-coins').click();
    // Assets finish independently. A PEP row can appear before WHT has
    // reconciled its pending sends, especially after reloading cached history.
    await p.waitForFunction(()=>{
@@ -125,7 +139,9 @@ const explorers={bch:'https://blockchair.com/bitcoin-cash/transaction/',dash:'ht
   await p.evaluate(()=>window.__historyCount=8);await p.clock.runFor(4001);
   await pep.locator('.activity-pager').waitFor({state:'detached'});assert.equal(await pep.locator('.activity-list .live-tx').count(),8);
   await p.evaluate(()=>window.__historyCount=40);await p.clock.runFor(4001);await pep.locator('.activity-pager').waitFor();
-  await p.evaluate(()=>{window.SafeCorePlatform={};location.hash='wallet';});await p.locator('.holdings').waitFor();await p.locator('[data-nav=activity]').click();
+  await p.evaluate(()=>{window.SafeCorePlatform={};location.hash='wallet';});await p.locator('#wallet-worth').waitFor();await p.locator('[data-nav=activity]').click();
+  assert.equal(await p.locator('#activity-recent').getAttribute('aria-pressed'),'true');
+  await p.locator('#activity-coins').click();
   await p.locator('.activity-asset').first().waitFor();
   assert.ok(await p.locator('.live-tx a').evaluateAll(links=>links.length>0&&links.every(link=>link.target==='_self')),'Android routes tapped links to its external-browser guard');
   await p.evaluate(()=>{delete window.SafeCorePlatform;window.__badTxid='"><img src=x>';});await p.clock.runFor(4001);

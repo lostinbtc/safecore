@@ -17,6 +17,14 @@ as a separate job. Branch checks do not publish an APK.
   reduced motion, check size, stalled checks, disconnects and recovery after a
   fresh scan. The asset screen tests cover all 18 assets and verify that the
   status fits between the name and balance as the connection changes.
+- The phone layout tests exercise Overview, Receive and Send with six listed
+  coins at widths down to 320 pixels. They also check balance masking and
+  explicit selection. Send tests insert and remove earlier funded rows while
+  another button has focus. Receive tests advance the clock past the freshness
+  window, verify no extra scans and check that a quiet poll preserves the QR.
+- Activity tests open Recent, expand a transaction, filter by ticker, load
+  more rows and keep outstanding submissions visible. By coin tests check
+  pagination, history changes, explorer destinations and focused page inputs.
 - Asset selection tests cover cold start, Android resume, wallet switching,
   manual Rescan, automatic checks and an empty list. They remove a coin while
   discovery is in progress, reject late results, verify socket closure and
@@ -25,7 +33,10 @@ as a separate job. Branch checks do not publish an APK.
   exercises an interrupted startup in a disposable emulator. It checks that
   the same native store revision and wallet count survive the next resume.
   The browser bridge fixture also checks persistent failures and retry after
-  a failed write.
+  a failed write. The Android 35 splash test observes the first resume
+  before the main thread can process dismissal. It checks the full logo and
+  accessibility state and measures the actual removal against the 2.3-second
+  minimum, including when WebView startup delays the test thread.
 
 ### Android dependency downloads
 

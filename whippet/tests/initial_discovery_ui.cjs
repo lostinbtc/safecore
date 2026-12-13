@@ -66,7 +66,20 @@ const recipe = E.recipe(ethers, 'abandon abandon abandon abandon abandon abandon
         assert.equal(calls.filter(c => c.full).length, 13, 'No repeated full scan on routine update');
         if (['fresh', 'cached', 'protected'].includes(scenario)) assert.ok(calls.some(c => !c.full));
       }
+      if(scenario==='receive'){
+        await page.waitForFunction(()=>document.querySelectorAll('#receive-options [data-sync=synced]').length===13);
+        await page.clock.runFor(48000);
+        assert.equal(await page.locator('#receive-options [data-sync=unsynced]').count(),13,'Idle checks expire locally');
+        assert.equal(await page.evaluate(()=>__scans.length),13,'An unselected Receive picker never starts routine scans');
+        await page.locator('[data-coin=pep]').click();
+        await page.locator('#receive-selected-coin [data-sync=synced]').waitFor();
+        await page.evaluate(()=>window.__qr=document.getElementById('qr'));
+        await page.clock.runFor(8100);
+        assert.ok(await page.evaluate(()=>__qr===document.getElementById('qr')),'A quiet poll preserves the QR canvas');
+        assert.ok(await page.evaluate(()=>__scans.length>13&&__scans.slice(13).every(s=>s.coin==='pep'&&!s.full)));
+      }
       await page.locator('[data-nav=wallet]').click();
+      await page.locator('#wallet-worth').waitFor();
       if(scenario==='fresh'){
         for(const width of [320,390,1280]){
           await page.setViewportSize({width,height:844});
