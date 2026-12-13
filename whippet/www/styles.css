@@ -129,7 +129,10 @@ img { max-width: 100%; }
 .holdings:has(.holdings-note) { --note-space:18px; }
 .holdings h2 { margin:6px 0 0; min-height:44px; font-size:19px; font-weight:800; display:flex; align-items:center; justify-content:space-between; }
 #simulate-refresh { font-size:11px; min-height:44px; padding:0; }
-.holding-row { position:relative; width:100%; display:flex; align-items:center; gap:var(--gap); min-height:clamp(50px,calc((100dvh - 370px - var(--note-space,0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom))/6),70px); border:0; border-radius:10px; background:transparent; padding:4px 0; text-align:left; line-height:1.25; }
+/* Unit prices and totals share the second line independently of the coin balance. */
+.holding-row { position:relative; width:100%; display:grid; align-items:center; align-content:center; row-gap:3px;
+  grid-template-columns:calc(var(--coin-size) + var(--gap)) fit-content(42%) minmax(0,1fr) fit-content(42%);
+  min-height:clamp(50px,calc((100dvh - 370px - var(--note-space,0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom))/6),70px); border:0; border-radius:10px; background:transparent; padding:4px 0; text-align:left; line-height:1.25; }
 .holding-row + .holding-row::before { content:""; position:absolute; top:0; right:0; left:calc(var(--coin-size) + var(--gap)); height:1px; background:var(--rule); }
 .holding-row .holding-refresh { position:absolute; left:calc(var(--coin-size) - 12px); top:calc(50% + var(--coin-size)/2 - 12px); }
 .holding-row .holding-refresh[data-sync="synced"] { transform:scale(.54); }
@@ -144,10 +147,14 @@ img { max-width: 100%; }
   .holding-refresh[data-sync="syncing"]::before { animation:balance-spin .9s linear infinite; }
 }
 .holding-refresh svg { width:12px; height:12px; stroke-width:3; }
-.holding-row > img,.holding-row > .doge-mark { width:var(--coin-size); height:var(--coin-size); flex-shrink:0; object-fit:contain; }
-.holding-name,.holding-values { display:flex; flex-direction:column; gap:3px; min-width:0; overflow-wrap:anywhere; }
-.holding-name { flex:1; }
-.holding-values { text-align:right; max-width:56%; }
+.holding-row > img,.holding-row > .doge-mark { grid-area:1 / 1 / 3 / 2; width:var(--coin-size); height:var(--coin-size); object-fit:contain; }
+.holding-name, .holding-values { display:contents; overflow-wrap:anywhere; }
+.holding-name > strong { grid-area:1 / 2; padding-right:6px; }
+.holding-balance { grid-area:1 / 3 / 2 / 5; }
+.holding-name > small:first-of-type { grid-area:2 / 2 / 3 / 4; padding-right:6px; }
+.holding-values > small { grid-area:2 / 4; }
+.holding-values { text-align:right; }
+.holding-status { grid-area:3 / 2 / 4 / 5; }
 .holding-row strong { font-size:15.5px; font-weight:700; letter-spacing:-.14px; }
 .holding-row small { color:var(--muted); font-size:13px; font-weight:400; }
 .holding-row .sync-warning { font-size:11px; }
@@ -533,8 +540,7 @@ main:has(> .home-heading) { flex:1; min-height:0; padding-block:0; }
   .overview-actions a { min-height:44px; }
   .holdings { --coin-size:33px; }
   .holdings h2 { margin-top:2px; }
-  .holding-row { min-height:clamp(50px,calc((100dvh - 328px - var(--note-space,0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom))/6),61px); }
-  .holding-name, .holding-values { gap:1px; }
+  .holding-row { min-height:clamp(50px,calc((100dvh - 328px - var(--note-space,0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom))/6),61px); row-gap:1px; }
   .holding-row strong { font-size:14px; }
   .holding-row small { font-size:12px; }
   .bottom-navigation svg { width:21px; height:21px; }

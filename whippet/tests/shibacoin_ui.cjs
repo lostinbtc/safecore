@@ -29,6 +29,27 @@ const E=require('../www/engine.js'),ethers=require('../www/assets/ethers.umd.min
   assert.equal(await row.locator('.holding-name > small').first().innerText(),'0.000006 USDT');
   assert.equal(await row.locator('.holding-balance').innerText(),'1,000,000 SHIC');
   assert.equal(await row.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0),true);
+  // A large balance must not push the final digits of the unit price onto the next line.
+  await p.evaluate(()=>document.fonts.ready);
+  for(const width of [320,360,366,375,384,390,430]){
+    await p.setViewportSize({width,height:748});
+    const layout=await row.evaluate(source=>{
+      const probe=source.cloneNode(true);
+      source.after(probe);
+      try{
+        probe.querySelector('.holding-balance').firstChild.data='12,345,678.12345678 ';
+        const price=probe.querySelector('.holding-name > small'),total=probe.querySelector('.holding-values > small');
+        price.textContent='0.0000012345678 USDT';
+        total.textContent='15.24 USDT';
+        const range=document.createRange();
+        range.selectNodeContents(price);
+        return [range.getClientRects().length,range.getBoundingClientRect().right<=total.getBoundingClientRect().left,
+          probe.scrollWidth<=probe.clientWidth+1];
+      }finally{probe.remove();}
+    });
+    assert.deepEqual(layout,[1,true,true],'Separate unit price and value at '+width+'px');
+  }
+  await p.setViewportSize({width:390,height:844});
   await p.screenshot({path:'/tmp/safecore-shic-wallet.png',fullPage:true});
   await row.click();await p.locator('#asset-receive').click();await p.locator('#address').waitFor();
   assert.equal(await p.locator('#address').innerText(),E.accounts(ethers,recipe,1).shic.address,'Funded first address advances to the next receiving address');
