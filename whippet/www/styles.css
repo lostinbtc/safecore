@@ -548,7 +548,7 @@ main:has(> #send-picker) { padding-block:0; min-height:0; }
 .transfer-banner > p { margin:6px 0; font-weight:700; }
 .transfer-banner #wallet-sync-status { margin-top:3px; }
 .transfer-tools #rescan { background:transparent; }
-.holdings #balance-visibility, .recent-tools #balance-visibility { color:var(--accent); margin-right:-6px; background:transparent; }
+.holdings #balance-visibility, .recent-heading #balance-visibility { color:var(--accent); margin-right:-6px; background:transparent; }
 [data-theme] #receive-options .holding-row:hover { background:transparent; color:var(--accent); }
 .wallet-worth.selected-banner { padding-block:6px 10px; }
 .selected-banner h1 { font-size:19px; gap:6px; }
@@ -585,28 +585,36 @@ main:has(> #send-picker) { padding-block:0; min-height:0; }
 .activity-asset[open] .holding-name > small { color:var(--accent); }
 .activity-asset[open] > summary .picker-chevron { transform:rotate(45deg); }
 .activity-body { background:var(--panel); border:1px solid var(--line); border-radius:17px; padding:0 12px; margin-bottom:6px; }
-.recent-tools { display:flex; gap:8px; align-items:center; margin:11px 0; }
-.recent-tools #balance-visibility { flex-shrink:0; }
-.activity-filters { flex:1; display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; }
-.activity-filters::-webkit-scrollbar { display:none; }
-.activity-filters button { flex-shrink:0; min-height:44px; padding:6px 15px; border-radius:30px; color:var(--muted); }
-.activity-filters button[aria-pressed=true] { border-color:var(--accent); color:var(--accent); background:#32e2c310; }
-.activity-filters button:focus-visible { outline-offset:-3px; }
-.recent-warning { border:1px solid var(--sync-warning); padding:12px; border-radius:14px; margin-bottom:10px; }
+.recent-warning { margin-top:10px; border:1px solid var(--sync-warning); padding:12px; border-radius:14px; margin-bottom:10px; }
 .recent-warning .live-tx { border:none; padding:6px 0 0; }
-.recent-heading { margin:18px 0 4px; font-size:16px; }
-.recent-tx > summary { list-style:none; cursor:pointer; display:grid; grid-template-columns:37px 1fr auto; gap:12px; align-items:center; min-height:60px; overflow-wrap:anywhere; }
+.recent-heading { display:flex; align-items:center; justify-content:space-between; margin:12px 0 2px; min-height:30px; font-size:16px; }
+.recent-heading:first-child { margin:7px 0 0; }
+.recent-tx > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:13px; min-height:62px; padding:6px 0; overflow-wrap:anywhere; }
 .recent-tx summary::-webkit-details-marker { display:none; }
-.recent-tx summary img { width:37px; height:37px; object-fit:contain; }
-.recent-tx summary small { display:block; margin-top:3px; color:var(--muted); font-size:13px; }
-.recent-tx summary > small { text-align:right; }
+.transfer-icon { display:grid; place-items:center; flex-shrink:0; border-radius:50%; width:37px; height:37px; background:var(--surface); color:var(--muted); }
+.transfer-icon svg { width:19px; height:19px; }
+.transfer-icon[data-kind="received"] { background:#39d8b81a; color:var(--green); }
+.transfer-icon[data-kind="sent"] { background:#7e9ff51c; color:var(--blue); }
+.transfer-name, .transfer-value { display:flex; flex-direction:column; gap:4px; min-width:0; line-height:1.25; }
+.transfer-name { flex:1; }
+.transfer-value { text-align:right; max-width:55%; }
+.recent-tx summary strong { font-weight:700; font-size:15.5px; letter-spacing:-.14px; }
+.recent-tx summary small { color:var(--muted); font-size:13px; font-weight:400; }
+.transfer-value strong small { font-size:12px; font-weight:600; }
+.transfer-value .positive { color:var(--green); }
 .recent-tx .live-tx { background:var(--panel); padding:12px; border-radius:12px; }
+.recent-tx .live-tx small { font-size:12px; }
+.recent-tx .live-tx code { font-size:12px; user-select:text; }
+.recent-tx .live-tx a { display:flex; align-items:center; min-height:44px; }
 .recent-tx a, .recent-warning a { color:var(--accent); }
 @media(max-width:365px) {
   .transfer-tools h1 { font-size:21px; gap:6px; }
   .selected-banner h1 { font-size:17px; }
   .transfer-tools:has(#rescan:disabled) h1 svg { display:none; }
-  .recent-tx > summary { gap:7px; grid-template-columns:34px minmax(0,1fr) minmax(0,40%); }
+  .recent-tx > summary { gap:8px; }
+  .transfer-icon { width:33px; height:33px; }
+  .recent-tx summary strong { font-size:14px; }
+  .recent-tx + .recent-tx::before { left:41px; }
   .recent-tx summary small { font-size:12px; }
 }
 @media(max-height:760px) {

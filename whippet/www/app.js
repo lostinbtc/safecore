@@ -177,7 +177,7 @@
   const priceScreen=()=>['','#wallet'].includes(location.hash)||assetRoute()||
     (location.hash==='#receive'&&Boolean($('receive-options')||$('receive-selected-coin')))||
     (location.hash==='#send'&&Boolean($('send-picker')))||
-    (location.hash==='#activity'&&activityMode==='coins');
+    location.hash==='#activity';
   const icons = {
     wallet: '<path d="M19 8H5a2 2 0 0 1-.4-4L17 2v6M3 6v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2M21 12h-5a2.5 2.5 0 0 0 0 5h5M16 14.5h.1"/>',
     receive: '<path d="M19 5 5 19M18 19H5V6"/>',
@@ -185,6 +185,7 @@
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"/>',
     hide: '<path d="M3 3 21 21M9 5.5 12 5c6 0 10 7 10 7l-3 4M15 18l-3 1C6 19 2 12 2 12l3-4"/>',
     sync: '<path d="M21 10a9 9 0 0 0-15.5-4L3 9m0-6v6h6M3 14a9 9 0 0 0 15.5 4l2.5-3m0 6v-6h-6"/>',
+    history: '<path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
     activity: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
     shield: '<path d="m12 3 8 3v6c0 5-8 9-8 9S4 17 4 12V6Z"/><path d="m8 12 3 3 5-6"/>',
@@ -236,7 +237,7 @@
   let reports={},reportTimers={},deleteTarget=null;
   let exportSelection=null;
   const balanceWrites=new Map();
-  function clearReports(){for(const timer of Object.values(reportTimers))clearTimeout(timer);reportTimers={};reports={};balanceWrites.clear();}
+  function clearReports(){recentFeed.clear();for(const timer of Object.values(reportTimers))clearTimeout(timer);reportTimers={};reports={};balanceWrites.clear();}
   const reported=coin=>reports[coin]?.value;
   const EXTRA_PRICE_IDS=Object.freeze({bch:'bitcoin-cash',dash:'dash',dgb:'digibyte',jkc:'junkcoin',lky:'luckycoin',rvn:'ravencoin',cat:'catcoin',trmp:'trumpow'});
   const extraQuotes={};
@@ -313,9 +314,12 @@
   }
   let mode = 'demo', generation = 0, idleTimer = null, toastTimer = null;
   let stagedFile = null, setupType = 'create', busy = false;
-  let activityPages = {},activityMode='recent',activityFilter='',recentLimit=10;
+  let activityPages = {},activityMode='recent',recentLimit=10;
+  const recentFeed=WalletActivity.create(()=>{
+    if(location.hash==='#activity'&&activityMode==='recent')refreshBalanceViews();
+  });
   function resetActivity(){
-    activityMode='recent';activityFilter='';recentLimit=10;
+    activityMode='recent';recentLimit=10;
   }
   let restoreEntry = null;
   try {
@@ -348,7 +352,7 @@
         clearTimeout(notificationTimers[coin]);delete notificationTimers[coin];
         delete scans[coin];delete lastRefresh[coin];delete networkErrors[coin];
         delete snapshots[coin];delete reports[coin];
-        N.closeCoin(coin);
+        recentFeed.remove(coin);N.closeCoin(coin);
         if(coin===sendCoin || coin===receiveCoin){
           generation++;busy=false;sendDraft=null;sendCoin=null;receiveCoin=null;
           clearSweep();clearSweepReceipt();clearKomodo();
@@ -1103,35 +1107,60 @@
       return `<details class="activity-asset" data-activity-coin="${coin}"><summary class="holding-row">${heading}</summary><div class="activity-body"><div class="activity-outstanding" ${recorded?'':'hidden'}>${recorded}</div><div class="activity-list" role="region" aria-label="${E.NETWORKS[coin].name} transaction history">${snap&&!fresh(coin)?`<p class="subtle">Last updated ${escape(new Date(snap.at).toLocaleString())}</p>`:''}${rows}</div>${pager}</div></details>`;
     }).join('');
   }
+  const activityClock=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit'});
+  const activityDate=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric'});
+  function recentTransaction({coin,tx,snap,time,info},quotes,hidden){
+    const ticker=COINS[coin].ticker,hash=tx.tx_hash;
+    const kind=info?.kind,amount=info?.amount;
+    const label=({sent:'Sent',received:'Received',self:'Self transfer',net:'Net change'})[kind]||'Transaction';
+    const glyph=kind==='sent'?'send':kind==='received'?'receive':kind==='self'?'sync':'activity';
+    const confirmations=confirmationText(snap,tx);
+    const when=tx.height<=0?'Awaiting confirmation':time?activityClock.format(time):confirmations;
+    let primary='',secondary='',hasEstimate=false;
+    if(hidden){
+      primary=secondary=hiddenBalance;
+    }else if(amount!=null){
+      const units=amount<0n?-amount:amount;
+      const estimate=WalletReporting.valueInUsdt(coin,units,...quotes.rates);
+      primary=`${amount<0n?'−':amount>0n?'+':''}${T.formatDisplay(units)} <small>${ticker}</small>`;
+      hasEstimate=estimate!=null;
+      secondary=estimate==null?'*':`${quotes.lastKnown(coin)?'Last known · ':''}${escape(WalletReporting.formatWorth(estimate))} USDT`;
+    }else if(kind==='self'){
+      primary='Between addresses';secondary='Same wallet';
+    }else{
+      primary=info===undefined?'Loading…':'Details unavailable';
+      secondary=escape(hash.slice(0,6)+'…'+hash.slice(-6));
+    }
+    const fee=!hidden&&info?.fee!=null?`<small>Network fee · ${T.formatDisplay(info.fee)} ${ticker}</small>`:'';
+    const stamp=time?`<small>Block time · ${activityDate.format(time)} · ${activityClock.format(time)}</small>`:'';
+    return `<details class="recent-tx" data-key="${coin}-${escape(hash)}" data-tx-coin="${coin}">
+      <summary><span class="transfer-icon" data-kind="${kind||'unknown'}">${icon(glyph)}</span>
+      <span class="transfer-name"><strong>${label} ${ticker}</strong><small>${when}${!fresh(coin)?' · Last known':''}</small></span>
+      <span class="transfer-value"><strong class="${amount>0n?'positive':''}">${primary}</strong><small>${secondary}</small></span></summary>
+      <div class="live-tx">${txLink(coin,hash)}<small>${confirmations}</small>${stamp}${fee}${hasEstimate?'<small>USDT estimate at the displayed market price</small>':''}</div></details>`;
+  }
   function recentRows(groups,hidden){
-    if(!groups.some(g=>g.coin===activityFilter))activityFilter='';
-    const filters=['',...groups.map(g=>g.coin)].map(coin=>
-      `<button type="button" data-key="filter-${coin}" data-activity-filter="${coin}" aria-pressed="${coin===activityFilter}">${coin?COINS[coin].ticker:'All coins'}</button>`).join('');
-    // Always surface unresolved submissions, including outside the selected
-    // filter. Neither a page boundary nor a ticker should hide a resend warning.
+    // A page boundary must never hide an unresolved submission.
     const alerts=groups.map(({coin,outstanding})=>outstanding.map(a=>
       `<div class="recent-warning"><strong>${COINS[coin].ticker}</strong>${attemptRow(coin,a)}</div>`).join('')).join('');
-    const sources=groups.filter(g=>!activityFilter||g.coin===activityFilter).map(g=>({...g,index:0}));
-    const total=sources.reduce((sum,g)=>sum+g.history.length,0);
-    // Heights only order transactions on the same chain. Interleave one per
-    // chain per round, pending first, without fetching additional block data.
-    const rows=[];
-    for(const pending of [true,false]){
-      let added=true;
-      while(added&&rows.length<recentLimit){
-        added=false;
-        for(const source of sources){
-          const {coin,snap,history,index}=source,tx=history[index];
-          if(!tx||(tx.height<=0)!==pending)continue;
-          source.index++;added=true;
-          const hash=tx.tx_hash,short=escape(hash.slice(0,8)+'…'+hash.slice(-6));
-          rows.push(`<details class="recent-tx" data-key="${coin}-${escape(hash)}" data-tx-coin="${coin}"><summary>${coinMark(coin)}<span><strong>${COINS[coin].name}</strong><small>${short}</small></span><small>${confirmationText(snap,tx)}${!fresh(coin)?'<br>Last known':''}</small></summary><div class="live-tx">${txLink(coin,hash)}</div></details>`);
-          if(rows.length===recentLimit)break;
-        }
-      }
-    }
-    return `<div class="recent-tools"><div class="activity-filters" role="group" aria-label="Filter activity">${filters}</div>${balanceVisibilityButton(hidden)}</div>${alerts}
-      ${total?'<h2 class="recent-heading">Newest per coin</h2>':''}<div id="recent-list">${rows.join('')}</div>${rows.length<total?button('more-activity','Show more','wide text-button'):''}`;
+    const total=groups.reduce((sum,g)=>sum+g.history.length,0);
+    const sources=groups.map(g=>({...g,reader:mode==='unlocked'&&monitored(g.coin)&&fresh(g.coin)&&navigator.onLine
+      ?N.activityReader(g.snap):null}));
+    const rows=recentFeed.page(sources,recentLimit,hidden);
+    const now=new Date(),yesterday=new Date(now);
+    yesterday.setDate(now.getDate()-1);
+    const quotes=walletQuotes();
+    let heading='';
+    const list=rows.map((row,i)=>{
+      const {time,tx}=row;
+      const day=tx.height<=0?'Pending':!time?'Transactions':
+        new Date(time).toDateString()===now.toDateString()?'Today':
+        new Date(time).toDateString()===yesterday.toDateString()?'Yesterday':activityDate.format(time);
+      const title=day===heading?'':`<h2 class="recent-heading" data-key="day-${day}">${day}${i===0?balanceVisibilityButton(hidden):''}</h2>`;
+      heading=day;
+      return title+recentTransaction(row,quotes,hidden);
+    }).join('');
+    return `${alerts}<section id="recent-list" aria-label="Recent transactions">${list}</section>${rows.length<total?button('more-activity','Show more','wide text-button'):''}`;
   }
   const previousDisplay=new WeakMap();
   function patchDisplay(html,root=$('main')){
@@ -1546,17 +1575,14 @@
     const sync=syncSummary(monitoredCoins(),hidden);
     const count=groups.reduce((n,g)=>n+g.history.length+g.outstanding.length,0);
     const summary=count&&!hidden?`<p>${count} transaction${count===1?'':'s'} across ${groups.length} coin${groups.length===1?'':'s'}</p>`:'';
-    const controls=`<div class="activity-tabs"><button id="activity-recent" aria-pressed="${recent}">${icon('clock')}Recent</button><button id="activity-coins" aria-pressed="${!recent}">${icon('activity')}By coin</button></div>`;
+    const controls=`<div class="activity-tabs"><button id="activity-recent" aria-pressed="${recent}">${icon('clock')}Recent</button><button id="activity-coins" aria-pressed="${!recent}">${icon('history')}By coin</button></div>`;
     if(!$('activity-heading'))$('main').innerHTML='<div id="activity-heading" class="page-head home-heading"></div><div id="activity-content"></div><p id="activity-status" class="subtle" role="status"></p>';
     patchDisplay(transferBanner('activity',sync,summary,controls),$('activity-heading'));
     $('activity-status').hidden=!status;$('activity-status').textContent=status;
     $('activity-recent').onclick=()=>{activityMode='recent';activity();};
-    $('activity-coins').onclick=()=>{activityMode='coins';activity();void refreshPrice();};
+    $('activity-coins').onclick=()=>{activityMode='coins';activity();};
     if(recent){
       patchDisplay(recentRows(groups,hidden),$('activity-content'));
-      document.querySelectorAll('[data-activity-filter]').forEach(el=>el.onclick=()=>{
-        activityFilter=el.dataset.activityFilter;recentLimit=10;activity();
-      });
       if($('more-activity'))$('more-activity').onclick=()=>{recentLimit+=10;activity();};
     }else activityByCoin(groups,hidden,sync.states);
     bindTransferTools();

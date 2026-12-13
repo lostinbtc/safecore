@@ -193,6 +193,38 @@
     const origin=sources.get(snapshot);
     return !origin || (origin===clients[snapshot.coin]?.active && !origin.retired);
   }
+  // Optional Activity reads stay on the transport that supplied this live
+  // snapshot. An unsupported history method must not rotate wallet servers.
+  const activityReaders=new WeakMap();
+  function activityReader(snapshot){
+    const source=sources.get(snapshot);
+    if(!source||snapshot.cached||snapshot.complete===false||!isCurrent(snapshot))return null;
+    if(!activityReaders.has(source)){
+      const current=()=>!source.retired&&clients[source.coin]?.active===source;
+      const read=async(method,params)=>{
+        if(!current())throw Error('History connection changed.');
+        const result=await source.call(method,params);
+        if(!current())throw Error('History connection changed.');
+        return result;
+      };
+      activityReaders.set(source,{
+        async time(tx){
+          if(!Number.isSafeInteger(tx.height)||tx.height<=0)return null;
+          if(!(source instanceof Client))return tx.block_time;
+          const header=await read('blockchain.block.header',[tx.height]);
+          // The timestamp is the little-endian uint32 at byte 68, including
+          // on chains that append AuxPoW data after the base header.
+          if(typeof header!=='string'||header.length<160||header.length>200000||header.length%2||!/^[a-f0-9]+$/i.test(header))return null;
+          return parseInt(header.slice(136,144).match(/../g).reverse().join(''),16);
+        },
+        transaction(id){
+          if(!validHash(id))throw Error('Invalid transaction ID.');
+          return read('blockchain.transaction.get',[id,false]);
+        }
+      });
+    }
+    return activityReaders.get(source);
+  }
   async function testConnection(coin,value,{signal}={}){
     const url=validateEndpoint(value),c=new Client(coin,url);
     const abort=()=>{c.retired=true;c.close();};
@@ -432,5 +464,5 @@
     if(utxos.length!==snapshot.rows[0].utxos.length)throw Error('Wait for mining rewards to mature before sweeping.');
     return {snapshot,utxos};
   }
-  root.WalletNetwork={CONFIG,validateEndpoint,validateEndpoints,endpoint,configure,closeCoin,testConnection,RPCError,client,isCurrent,scan,encode,decode,spendable,checkInputs,sweepSource,confirmation,onChange:fn=>{listeners.add(fn);return ()=>listeners.delete(fn);},close:()=>{for(const c of Object.values(clients))c.close();}};
+  root.WalletNetwork={CONFIG,validateEndpoint,validateEndpoints,endpoint,configure,closeCoin,testConnection,RPCError,client,isCurrent,activityReader,scan,encode,decode,spendable,checkInputs,sweepSource,confirmation,onChange:fn=>{listeners.add(fn);return ()=>listeners.delete(fn);},close:()=>{for(const c of Object.values(clients))c.close();}};
 })(typeof globalThis==='object'?globalThis:this);

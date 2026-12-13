@@ -18,6 +18,10 @@ class Socket{
    case 'blockchain.scripthash.get_balance':result={confirmed:1000000,unconfirmed:0};break;
    case 'blockchain.scripthash.listunspent':result=[{tx_hash:txid,tx_pos:0,height:499,value:1000000}];break;
    case 'blockchain.transaction.get':result=raw;break;
+   case 'blockchain.block.header':
+    if(q.params[0]===497)error={message:'Header unavailable'};
+    else result=q.params[0]===499?'00'.repeat(68)+'00f15365'+'00'.repeat(8):'abc';
+    break;
    case 'blockchain.relayfee':result=.000001;break;
    case 'blockchain.estimatefee':assert.deepEqual(q.params,[6]);if(estimate==='error')error={message:'Unavailable'};else result=estimate;break;
    default:throw Error('Unexpected method: '+q.method);
@@ -32,6 +36,14 @@ const ctx={WebSocket:Socket,WalletTransactions:T,setTimeout,clearTimeout};vm.cre
  raw=ethers.utils.hexlify(T.serialize({version:1,inputs:[{txid:'ab'.repeat(32),pos:0,script:''}],outputs:[{value:1000000n,script:T.script(coin,account.address)}],locktime:0})).slice(2);
  txid=T.parse(raw).txid;history=[{tx_hash:txid,height:499}];
  let snapshot=await N.scan(coin,[account]);assert.equal((await N.spendable(snapshot)).length,1);
+ const reader=N.activityReader(snapshot);
+ assert.ok(reader);assert.equal(N.activityReader({...snapshot,cached:true}),null);
+ assert.equal(await reader.time(history[0]),1700000000);
+ assert.equal(await reader.time({height:498}),null,'A malformed header has no usable timestamp');
+ await assert.rejects(()=>reader.time({height:497}));
+ assert.equal(N.isCurrent(snapshot),true,'Optional header failure must not retire a live balance connection');
+ assert.equal(await reader.transaction(txid),raw);
+ await assert.rejects(async()=>reader.transaction('../bad'));
  // Decimal-text conversion must be exact, including the old ceil(2000.000…)
  // rounding edge. Rates finer than one base unit per kB fail closed.
  assert.equal(snapshot.feeRate,2000n);

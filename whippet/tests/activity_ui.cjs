@@ -34,10 +34,9 @@ const explorers={bch:'https://blockchair.com/bitcoin-cash/transaction/',dash:'ht
    assert.equal(await p.locator('.recent-warning').count(),3);
    await p.locator('#more-activity').click();
    assert.equal(await p.locator('.recent-tx').count(),20);
-   await p.locator('[data-activity-filter=pep]').click();
-   assert.equal(await p.locator('.recent-tx[data-tx-coin=pep]').count(),10);
-   assert.equal(await p.locator('.recent-warning').count(),3,'Filtering must keep unresolved submissions visible');
-   const newest=p.locator('.recent-tx').first();
+   assert.equal(await p.locator('[data-activity-filter],.activity-filters,.recent-tools').count(),0);
+   assert.equal(await p.locator('.recent-warning').count(),3,'Paging must keep unresolved submissions visible');
+   const newest=p.locator('.recent-tx[data-tx-coin=pep]').first();
    await newest.locator('summary').click();
    assert.equal(await newest.locator('code').innerText(),'a'.repeat(62)+'00');
    await p.clock.runFor(4001);assert.equal(await newest.getAttribute('open'),'');

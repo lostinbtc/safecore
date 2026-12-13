@@ -22,9 +22,12 @@ as a separate job. Branch checks do not publish an APK.
   explicit selection. Send tests insert and remove earlier funded rows while
   another button has focus. Receive tests advance the clock past the freshness
   window, verify no extra scans and check that a quiet poll preserves the QR.
-- Activity tests open Recent, expand a transaction, filter by ticker, load
-  more rows and keep outstanding submissions visible. By coin tests check
-  pagination, history changes, explorer destinations and focused page inputs.
+- Activity tests cover cross-chain block dates, incoming payments, change,
+  fees, self transfers, mixed inputs, malformed transaction data, privacy and
+  delayed responses after a wallet change. The phone fixture expands receipts,
+  checks both themes and ensures quiet polls reuse details. Recent retains
+  submission warnings when loading more rows. By coin tests check pagination,
+  history changes, explorer destinations and focused page inputs.
 - Asset selection tests cover cold start, Android resume, wallet switching,
   manual Rescan, automatic checks and an empty list. They remove a coin while
   discovery is in progress, reject late results, verify socket closure and
