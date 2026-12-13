@@ -52,10 +52,7 @@ img { max-width: 100%; }
 .page-head.home-heading { display:block; margin:0; }
 .wallet-worth {
   border-radius:21px; padding:6px 16px 15px; color:#f7fcff;
-  background:url(assets/wallet-lines.svg) center / 100% 100% no-repeat,
-    radial-gradient(ellipse 70% 120% at 107% 20%,#2d5796,transparent),
-    radial-gradient(ellipse 80% 96% at 0 -20%,#1e5053,transparent),
-    linear-gradient(115deg,#10363d,#12293d 57%,#1b3354);
+  background:#12293d url(assets/wallet-lines.png) center / 100% 100% no-repeat;
   box-shadow:inset 0 0 0 1px #b0ecff24,0 14px 40px -25px #04141c80;
 }
 .worth-tools, .detail-tools { display:flex; align-items:center; font-size:14px; font-weight:700; }

@@ -1200,6 +1200,15 @@ remain selectable. `scripts/prepare-brand-assets.py <square-source.png>` resampl
 the artwork to the packaged 512px assets (Pillow required only for this developer
 step). It does not alter wallet data or contact a service.
 
+Overview draws a single background behind the wallet value. The earlier stack of
+curves and three gradients triggered a local Android 35 emulator crash while
+reopening a migrated wallet. To change the artwork, edit
+[`docs/wallet-lines.svg`](docs/wallet-lines.svg) or the gradients in
+[`prepare-wallet-lines.cjs`](scripts/prepare-wallet-lines.cjs). Run
+`node whippet/scripts/prepare-wallet-lines.cjs` from the repository root with
+Playwright Chromium installed. Commit the resulting PNG alongside the source.
+The preview and Android package use the same PNG.
+
 Commands below run from the SafeCore repository root, which contains `whippet/`.
 No production service changes are needed to start the preview.
 
